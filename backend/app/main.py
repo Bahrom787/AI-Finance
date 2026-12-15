@@ -13,6 +13,7 @@ from starlette.responses import Response
 
 from app.api.routes import ai, analytics, auth, categories, data_io, planning, recurring, transactions, wallets
 from app.core.config import get_settings
+from app.db.migrate import run_migrations_if_enabled
 from app.db.session import engine
 from app.services.ai.openrouter import AIError
 
@@ -56,6 +57,7 @@ class SecurityMiddleware(BaseHTTPMiddleware):
 
 def create_app() -> FastAPI:
     settings = get_settings()
+    run_migrations_if_enabled()
     app = FastAPI(
         title=settings.app_name,
         version="1.0.0",

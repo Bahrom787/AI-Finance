@@ -237,6 +237,15 @@ docker compose exec api python -m app.seed   # optional demo account
 - CI (`.github/workflows/ci.yml`): Ruff, mypy and pytest on PostgreSQL; ESLint, tsc, Vitest and the production
   build; Playwright E2E against the built app; Docker image builds.
 
+### Vercel (Services, beta)
+
+`vercel.json` deploys both apps as one Vercel project: `frontend` (Next.js) is public, `backend` (FastAPI, `app/main.py`)
+is private and reachable only through the `BACKEND_URL` service binding used by the `/api` proxy.
+Connect a Neon Postgres database to the project (it provides `DATABASE_URL` / `DATABASE_URL_UNPOOLED`) and set
+`JWT_SECRET`, `ENVIRONMENT=production`, `COOKIE_SECURE=true`, `AUTO_MIGRATE=true` (and optionally `OPENROUTER_API_KEY`).
+With `AUTO_MIGRATE=true` the first cold start of each deployment runs `alembic upgrade head` under a PostgreSQL
+advisory lock. Note: on serverless instances the in-process rate limiter is per instance.
+
 ## Visual effects and third-party code
 
 Effects are optional enhancements, lazy-loaded, paused off-screen and in hidden tabs, and replaced by static

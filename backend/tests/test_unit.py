@@ -267,3 +267,11 @@ def test_rate_limiter_memory_is_bounded() -> None:
     for i in range(1000):
         limiter.hit(f"spoofed-{i}", 5, 60)
     assert len(limiter._hits) == 100
+
+
+def test_database_url_gets_psycopg_driver() -> None:
+    from app.core.config import Settings
+
+    for raw in ("postgres://u:p@h/db?sslmode=require", "postgresql://u:p@h/db?sslmode=require"):
+        assert Settings(database_url=raw).database_url == "postgresql+psycopg://u:p@h/db?sslmode=require"
+    assert Settings(database_url="postgresql+psycopg://u:p@h/db").database_url == "postgresql+psycopg://u:p@h/db"

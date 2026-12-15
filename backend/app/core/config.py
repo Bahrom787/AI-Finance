@@ -13,6 +13,10 @@ class Settings(BaseSettings):
     environment: str = Field(default="development", pattern="^(development|test|production)$")
 
     database_url: str = "postgresql+psycopg://postgres:postgres@localhost:5432/smart_finance"
+    # Direct (non-pooled) connection for migrations; Neon on Vercel provides DATABASE_URL_UNPOOLED.
+    database_url_unpooled: str = ""
+    # Run `alembic upgrade head` when the app starts (serverless platforms have no release step).
+    auto_migrate: bool = False
 
     # Security
     jwt_secret: str = Field(default="change-me-in-development-only-32chars!!", min_length=32)
@@ -42,6 +46,15 @@ class Settings(BaseSettings):
     # Import limits
     max_csv_bytes: int = 2 * 1024 * 1024
     max_csv_rows: int = 5000
+
+    @field_validator("database_url", "database_url_unpooled")
+    @classmethod
+    def _psycopg_driver(cls, value: str) -> str:
+        """Hosting providers hand out postgres:// or postgresql:// URLs; SQLAlchemy needs the psycopg driver."""
+        for prefix in ("postgres://", "postgresql://"):
+            if value.startswith(prefix):
+                return "postgresql+psycopg://" + value[len(prefix) :]
+        return value
 
     @field_validator("jwt_secret")
     @classmethod

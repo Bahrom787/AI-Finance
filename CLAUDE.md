@@ -73,6 +73,14 @@ npm run test:e2e                                  # Playwright (нужны за�
 docker compose up --build
 ```
 
+### Развёртывание на Vercel
+
+`vercel.json` (Vercel Services, бета): `frontend` публичный, `backend` приватный, доступен только через
+binding `BACKEND_URL`. База — Neon (`DATABASE_URL`, `DATABASE_URL_UNPOOLED`; схема `postgres://` нормализуется в
+`postgresql+psycopg://`, prepared statements отключены из-за пулера). Миграции — `AUTO_MIGRATE=true`
+(`app/db/migrate.py`, advisory lock). Переменные проекта: `JWT_SECRET`, `ENVIRONMENT=production`,
+`COOKIE_SECURE=true`, `AUTO_MIGRATE=true`, опционально `OPENROUTER_API_KEY`.
+
 ## 4. Архитектурные правила
 
 - **Безопасность.** Сессия — JWT в `httpOnly`, `SameSite=Lax` cookie `sf_session`; каждый изменяющий
