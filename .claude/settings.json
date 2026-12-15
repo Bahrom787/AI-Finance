@@ -1,0 +1,15 @@
+{
+  "permissions": {
+    "deny": [
+      "Read(./.env)",
+      "Read(./.env.*)",
+      "Read(./**/.env)",
+      "Read(./**/.env.*)",
+      "Read(~/.ssh/**)",
+      "Read(~/.aws/**)",
+      "Bash(npx ruflo@latest init*)",
+      "Bash(curl * | bash)",
+      "Bash(git push --force*)"
+    ]
+  }
+}
