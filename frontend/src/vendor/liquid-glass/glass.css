@@ -1,0 +1,25 @@
+/* From dashersw/liquid-glass-js glass.css (MIT, Copyright (c) 2025 Armagan Amcalar) — container rules only. */
+.glass-container {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 20px;
+  padding: 10px;
+  box-sizing: border-box;
+}
+.glass-container-circle {
+  aspect-ratio: 1 / 1;
+  flex-shrink: 0;
+  flex-grow: 0;
+}
+.glass-container-pill {
+  flex-shrink: 0;
+  flex-grow: 0;
+}
+
+/* [smart-finance] the library draws its canvas at z-index:-1 inside the container; give the container
+   its own stacking context so the canvas stays above whatever is behind it. */
+.sf-liquid-glass {
+  isolation: isolate;
+}
