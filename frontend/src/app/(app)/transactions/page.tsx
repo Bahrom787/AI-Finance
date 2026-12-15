@@ -70,12 +70,14 @@ export default function TransactionsPage() {
   };
   const tx = useTransactions(params);
 
-  // Any filter change resets pagination and selection.
+  // Any filter change resets pagination and selection (state adjusted during render, no effect).
   const filterKey = JSON.stringify({ q, kind, walletId, categoryId, period, sort, month });
-  useEffect(() => {
+  const [appliedKey, setAppliedKey] = useState(filterKey);
+  if (appliedKey !== filterKey) {
+    setAppliedKey(filterKey);
     setPage(1);
     setSelected(new Set());
-  }, [filterKey]);
+  }
 
   const walletMap = useMemo(() => new Map((wallets.data ?? []).map((w) => [w.id, w])), [wallets.data]);
   const categoryMap = useMemo(() => new Map((categories.data ?? []).map((c) => [c.id, c])), [categories.data]);
@@ -212,7 +214,7 @@ export default function TransactionsPage() {
             }
           />
         ) : (
-          <div className={cn("transition-opacity", tx.isFetching && "opacity-60")}>
+          <div className={cn("overflow-x-auto transition-opacity", tx.isFetching && "opacity-60")}>
             <table className="w-full text-sm">
               <caption className="sr-only">Список операций</caption>
               <thead className="hidden border-b text-left text-xs text-muted-foreground md:table-header-group">
@@ -252,7 +254,7 @@ export default function TransactionsPage() {
                           <div className="min-w-0">
                             <button
                               type="button"
-                              className="max-w-[16rem] truncate text-left font-medium outline-none focus-visible:underline sm:max-w-[22rem]"
+                              className="block max-w-[38vw] truncate text-left font-medium outline-none focus-visible:underline sm:max-w-[22rem]"
                               onClick={(e) => {
                                 e.stopPropagation();
                                 openEdit(t);

@@ -4,7 +4,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { Trash2 } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { Controller, useForm } from "react-hook-form";
+import { Controller, useForm, useWatch } from "react-hook-form";
 
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog, Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -38,8 +38,8 @@ export function TransactionDialog({
     resolver: zodResolver(transactionSchema),
     defaultValues: { kind: defaultKind, amount: "", wallet_id: "", category_id: "", date: todayIso(), description: "", note: "" },
   });
-  const { register, handleSubmit, reset, watch, setValue, formState } = form;
-  const kind = watch("kind");
+  const { register, handleSubmit, reset, setValue, formState } = form;
+  const kind = useWatch({ control: form.control, name: "kind" });
 
   useEffect(() => {
     if (!open) return;
@@ -117,7 +117,7 @@ export function TransactionDialog({
                   />
                 )}
               />
-              <div className="grid gap-4 sm:grid-cols-2">
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                 <Field label="Сумма" htmlFor="tx-amount" error={errors.amount?.message}>
                   <Input
                     id="tx-amount"
@@ -134,7 +134,7 @@ export function TransactionDialog({
                   <Input id="tx-date" type="date" className="h-11" aria-invalid={!!errors.date} {...register("date")} />
                 </Field>
               </div>
-              <div className="grid gap-4 sm:grid-cols-2">
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                 <Field label="Кошелёк" htmlFor="tx-wallet" error={errors.wallet_id?.message}>
                   <NativeSelect id="tx-wallet" aria-invalid={!!errors.wallet_id} {...register("wallet_id")}>
                     <option value="">Выберите…</option>

@@ -43,7 +43,7 @@ function NavLinks({ onNavigate }: { onNavigate?: () => void }) {
       {NAV_GROUPS.map((group) => (
         <div key={group.label}>
           <p className="px-3 pb-1.5 text-xs text-muted-foreground">{group.label}</p>
-          <ul className="grid gap-0.5">
+          <ul className="grid grid-cols-1 *:min-w-0 gap-0.5">
             {group.items.map((item) => {
               const active = pathname === item.href || pathname.startsWith(`${item.href}/`);
               return (
@@ -118,26 +118,28 @@ function Topbar({ onMenu, onSearch, onLogout }: { onMenu: () => void; onSearch: 
   const { openNew } = useQuickAdd();
   return (
     <header className="no-print sticky top-0 z-30 border-b bg-background/85 backdrop-blur-md">
-      <div className="mx-auto flex h-16 max-w-[1440px] items-center gap-2 px-4 sm:px-6">
-        <Button variant="ghost" size="icon" className="lg:hidden" onClick={onMenu} aria-label="Открыть меню">
+      <div className="mx-auto flex h-16 max-w-[1440px] items-center gap-1 px-2 sm:gap-2 sm:px-6">
+        <Button variant="ghost" size="icon" className="size-9 lg:hidden" onClick={onMenu} aria-label="Открыть меню">
           <Menu />
         </Button>
         <MonthPicker />
-        <div className="ml-auto flex items-center gap-1.5">
+        <div className="ml-auto flex items-center gap-1 sm:gap-1.5">
           <Button variant="outline" className="hidden h-9 w-52 justify-start text-muted-foreground md:flex" onClick={onSearch}>
             <Search /> Поиск и команды <Kbd className="ml-auto">⌘K</Kbd>
           </Button>
-          <Button variant="ghost" size="icon" className="md:hidden" onClick={onSearch} aria-label="Поиск и команды">
+          <Button variant="ghost" size="icon" className="size-9 md:hidden" onClick={onSearch} aria-label="Поиск и команды">
             <Search />
           </Button>
-          <ThemeMenu />
-          <Button onClick={() => openNew("expense")} className="h-9" aria-label="Добавить операцию">
+          <div className="hidden sm:block">
+            <ThemeMenu />
+          </div>
+          <Button onClick={() => openNew("expense")} className="size-9 px-0 sm:w-auto sm:px-4" aria-label="Добавить операцию">
             <Plus /> <span className="hidden sm:inline">Операция</span>
           </Button>
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
               <button
-                className="ml-1 grid size-9 place-items-center rounded-full bg-accent text-sm font-semibold text-accent-foreground"
+                className="grid size-9 place-items-center rounded-full bg-accent text-sm font-semibold text-accent-foreground sm:ml-1"
                 aria-label="Меню профиля"
               >
                 {me ? me.name.slice(0, 1).toUpperCase() : <Skeleton className="size-9 rounded-full" />}

@@ -25,7 +25,8 @@ export function formatMoney(
   const body = opts.compact ? formatCompact(abs) : nf(digits, digits).format(abs);
   const sign = value < 0 ? "−" : opts.signed && value > 0 ? "+" : "";
   const symbol = SYMBOLS[currency];
-  const text = currency === "UZS" ? `${body} ${symbol}` : `${symbol}${body}`;
+  // Russian convention: sum and rouble signs follow the number; $ and € precede it.
+  const text = currency === "UZS" || currency === "RUB" ? `${body} ${symbol}` : `${symbol}${body}`;
   return `${sign}${text}`.replace(/ /g, " ");
 }
 

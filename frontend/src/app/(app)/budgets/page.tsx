@@ -115,7 +115,7 @@ export default function BudgetsPage() {
           <ErrorState error={budgets.error} onRetry={() => budgets.refetch()} />
         </Card>
       ) : (
-        <div className="grid gap-4 lg:grid-cols-12">
+        <div className="grid grid-cols-1 *:min-w-0 gap-4 lg:grid-cols-12">
           <Card className="lg:col-span-5">
             <CardHeader>
               <div>
@@ -175,13 +175,13 @@ export default function BudgetsPage() {
                 action={<Button size="sm" onClick={() => setDialog({ open: true })}>Добавить лимит</Button>}
               />
             ) : (
-              <ul className="grid gap-x-8 gap-y-1 px-5 pb-5 md:grid-cols-2">
+              <ul className="grid grid-cols-1 *:min-w-0 gap-x-8 gap-y-1 px-5 pb-5 md:grid-cols-2">
                 {perCategory.map((b) => {
                   const cat = categoryMap.get(b.category_id!);
                   return (
                     <li key={b.id} className="flex items-center gap-3 rounded-lg py-3">
                       <IconTile name={cat?.icon ?? "circle"} color={cat?.color ?? "#94a3b8"} />
-                      <div className="grid min-w-0 flex-1 gap-1.5">
+                      <div className="grid min-w-0 flex-1 grid-cols-1 gap-1.5">
                         <div className="flex items-baseline justify-between gap-2 text-sm">
                           <span className="truncate font-medium">{cat?.name ?? "Категория"}</span>
                           <span className="shrink-0 tabular-nums text-muted-foreground">

@@ -2,7 +2,7 @@
 
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useEffect } from "react";
-import { Controller, useForm } from "react-hook-form";
+import { Controller, useForm, useWatch } from "react-hook-form";
 
 import { IconTile } from "@/components/shared/icon";
 import { Button } from "@/components/ui/button";
@@ -19,7 +19,7 @@ import { ColorPicker, IconPicker } from "./pickers";
 
 export function CategoryDialog({ open, onOpenChange, category, defaultKind = "expense" }: { open: boolean; onOpenChange: (o: boolean) => void; category?: Category; defaultKind?: Kind }) {
   const form = useForm<CategoryForm>({ resolver: zodResolver(categorySchema), defaultValues: { name: "", kind: defaultKind, icon: "circle", color: "#2346a8" } });
-  const { register, handleSubmit, reset, watch, formState } = form;
+  const { register, handleSubmit, reset, formState } = form;
   useEffect(() => {
     if (open) reset(category ? { name: category.name, kind: category.kind, icon: category.icon, color: category.color } : { name: "", kind: defaultKind, icon: "shopping-cart", color: "#2346a8" });
   }, [open, category, defaultKind, reset]);
@@ -31,8 +31,8 @@ export function CategoryDialog({ open, onOpenChange, category, defaultKind = "ex
         : api("categories", { method: "POST", body: v }),
     { success: category ? "Категория сохранена" : "Категория создана" },
   );
-  const icon = watch("icon");
-  const color = watch("color");
+  const icon = useWatch({ control: form.control, name: "icon" });
+  const color = useWatch({ control: form.control, name: "color" });
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>

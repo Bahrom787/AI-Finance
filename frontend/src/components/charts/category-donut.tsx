@@ -39,7 +39,7 @@ export function CategoryDonut({ items, currency, compact = false }: { items: Cat
   const focus = active !== null ? data[active] : null;
 
   return (
-    <div className={cn("grid items-center gap-5", !compact && "sm:grid-cols-[200px_1fr]")}>
+    <div className={cn("grid grid-cols-1 items-center gap-5 *:min-w-0", !compact && "sm:grid-cols-[200px_minmax(0,1fr)]")}>
       <div className="relative mx-auto size-[190px]" aria-hidden>
         <ResponsiveContainer width="100%" height="100%">
           <PieChart>
@@ -79,7 +79,7 @@ export function CategoryDonut({ items, currency, compact = false }: { items: Cat
           <span className="figure max-w-[112px] text-[13px] leading-tight">{formatMoney(focus ? focus.total : total, currency, { compact: true })}</span>
         </div>
       </div>
-      <ul className="grid gap-1.5" aria-label="Расходы по категориям">
+      <ul className="grid grid-cols-1 *:min-w-0 gap-1.5" aria-label="Расходы по категориям">
         {data.slice(0, compact ? 5 : undefined).map((d, i) => (
           <li
             key={d.category_id ?? "none"}
@@ -90,7 +90,7 @@ export function CategoryDonut({ items, currency, compact = false }: { items: Cat
             <IconTile name={d.icon} color={d.color} size="sm" />
             <span className="min-w-0 flex-1 truncate">{d.name}</span>
             <span className="text-xs text-muted-foreground tabular-nums">{formatPercent(d.share, 1)}</span>
-            <span className="w-28 text-right font-medium tabular-nums">{formatMoney(d.total, currency)}</span>
+            <span className="shrink-0 text-right font-medium whitespace-nowrap tabular-nums">{formatMoney(d.total, currency)}</span>
           </li>
         ))}
       </ul>

@@ -5,7 +5,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { Monitor, Moon, Sun } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useTheme } from "next-themes";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
 import { z } from "zod";
@@ -30,7 +30,6 @@ const RATE_LABEL: Record<Rate["currency"], string> = { USD: "Доллар США
 function RateRow({ rate }: { rate: Rate }) {
   const [value, setValue] = useState(String(rate.rate_to_uzs));
   const [error, setError] = useState<string | null>(null);
-  useEffect(() => setValue(String(rate.rate_to_uzs)), [rate.rate_to_uzs]);
   const save = useFinanceMutation((v: number) => api("rates", { method: "PUT", body: { currency: rate.currency, rate_to_uzs: v } }), {
     success: `Курс ${rate.currency} сохранён`,
   });
@@ -65,6 +64,27 @@ function RateRow({ rate }: { rate: Rate }) {
   );
 }
 
+function NameForm({ initial, saving, onSave }: { initial: string; saving: boolean; onSave: (name: string) => void }) {
+  const [name, setName] = useState(initial);
+  return (
+    <form
+      noValidate
+      className="grid gap-3 sm:grid-cols-[1fr_auto] sm:items-end"
+      onSubmit={(e) => {
+        e.preventDefault();
+        if (name.trim()) onSave(name.trim());
+      }}
+    >
+      <Field label="Имя" htmlFor="s-name" error={!name.trim() ? "Имя не может быть пустым" : undefined}>
+        <Input id="s-name" value={name} maxLength={80} onChange={(e) => setName(e.target.value)} />
+      </Field>
+      <Button type="submit" variant="outline" loading={saving} disabled={!name.trim()}>
+        Сохранить имя
+      </Button>
+    </form>
+  );
+}
+
 const passwordSchema = z
   .object({ current_password: z.string().min(1, "Введите текущий пароль"), new_password: passwordRule, confirm: z.string() })
   .refine((d) => d.new_password === d.confirm, { path: ["confirm"], message: "Пароли не совпадают" });
@@ -77,12 +97,8 @@ export default function SettingsPage() {
   const { theme, setTheme } = useTheme();
   const effectsPref = useEffectsPreference();
   const effectsLevel = useEffectsLevel();
-  const [name, setName] = useState("");
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [deleting, setDeleting] = useState(false);
-  useEffect(() => {
-    if (me.data) setName(me.data.name);
-  }, [me.data]);
 
   const profile = useFinanceMutation((body: Partial<Pick<User, "name" | "base_currency">>) => api<User>("auth/me", { method: "PATCH", body }), {
     success: "Профиль сохранён",
@@ -134,21 +150,7 @@ export default function SettingsPage() {
               <Skeleton className="h-24" />
             ) : (
               <>
-                <form
-                  noValidate
-                  className="grid gap-3 sm:grid-cols-[1fr_auto] sm:items-end"
-                  onSubmit={(e) => {
-                    e.preventDefault();
-                    if (name.trim()) profile.mutate({ name: name.trim() });
-                  }}
-                >
-                  <Field label="Имя" htmlFor="s-name" error={!name.trim() ? "Имя не может быть пустым" : undefined}>
-                    <Input id="s-name" value={name} maxLength={80} onChange={(e) => setName(e.target.value)} />
-                  </Field>
-                  <Button type="submit" variant="outline" loading={profile.isPending && !!profile.variables?.name} disabled={!name.trim()}>
-                    Сохранить имя
-                  </Button>
-                </form>
+                <NameForm key={me.data.name} initial={me.data.name} saving={profile.isPending && !!profile.variables?.name} onSave={(name) => profile.mutate({ name })} />
                 <Field label="Основная валюта" htmlFor="s-currency" hint="В ней считаются итоги, бюджеты и графики">
                   <NativeSelect id="s-currency" value={me.data.base_currency} onChange={(e) => profile.mutate({ base_currency: e.target.value as User["base_currency"] })}>
                     <option value="UZS">UZS — узбекский сум</option>
@@ -170,7 +172,7 @@ export default function SettingsPage() {
             </div>
           </CardHeader>
           <CardContent className="grid gap-5">
-            {rates.isPending ? <Skeleton className="h-32" /> : rates.data?.map((r) => <RateRow key={r.currency} rate={r} />)}
+            {rates.isPending ? <Skeleton className="h-32" /> : rates.data?.map((r) => <RateRow key={`${r.currency}-${r.rate_to_uzs}`} rate={r} />)}
             {rates.data && (
               <p className="text-xs text-muted-foreground">
                 Например: 100 USD ≈ {formatNumber(100 * rates.data.find((r) => r.currency === "USD")!.rate_to_uzs)} UZS. Курсы не загружаются из интернета.

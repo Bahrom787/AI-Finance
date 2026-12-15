@@ -86,7 +86,7 @@ export default function LoginPage() {
       <div className="my-6 flex items-center gap-3 text-xs text-muted-foreground">
         <span className="h-px flex-1 bg-border" /> или <span className="h-px flex-1 bg-border" />
       </div>
-      <Button variant="outline" size="lg" className="w-full" onClick={startDemo} loading={demoLoading}>
+      <Button variant="outline" size="lg" className="h-auto min-h-11 w-full py-2.5 whitespace-normal" onClick={startDemo} loading={demoLoading}>
         <FlaskConical /> Открыть демо с примерами данных
       </Button>
       <p className="mt-3 text-center text-xs text-muted-foreground">

@@ -2,7 +2,7 @@
 
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useEffect } from "react";
-import { Controller, useForm } from "react-hook-form";
+import { Controller, useForm, useWatch } from "react-hook-form";
 
 import { WalletCard, WALLET_TYPES } from "@/components/dashboard/wallet-card";
 import { Button } from "@/components/ui/button";
@@ -20,7 +20,7 @@ const EMPTY: WalletForm = { name: "", type: "card", currency: "UZS", initial_bal
 
 export function WalletDialog({ open, onOpenChange, wallet, baseCurrency }: { open: boolean; onOpenChange: (o: boolean) => void; wallet?: Wallet; baseCurrency: Currency }) {
   const form = useForm<WalletForm>({ resolver: zodResolver(walletSchema), defaultValues: EMPTY });
-  const { register, handleSubmit, reset, watch, formState } = form;
+  const { register, handleSubmit, reset, formState } = form;
   useEffect(() => {
     if (open)
       reset(wallet ? { name: wallet.name, type: wallet.type, currency: wallet.currency, initial_balance: String(wallet.initial_balance), color: wallet.color } : EMPTY);
@@ -34,7 +34,7 @@ export function WalletDialog({ open, onOpenChange, wallet, baseCurrency }: { ope
     { success: wallet ? "Кошелёк сохранён" : "Кошелёк создан" },
   );
 
-  const v = watch();
+  const v = useWatch({ control: form.control }) as WalletForm;
   const preview: Wallet = {
     id: "preview",
     name: v.name || "Новый кошелёк",
@@ -61,7 +61,7 @@ export function WalletDialog({ open, onOpenChange, wallet, baseCurrency }: { ope
           <Field label="Название" htmlFor="w-name" error={errors.name?.message}>
             <Input id="w-name" maxLength={60} aria-invalid={!!errors.name} {...register("name")} />
           </Field>
-          <div className="grid gap-4 sm:grid-cols-2">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <Field label="Тип" htmlFor="w-type">
               <NativeSelect id="w-type" {...register("type")}>
                 {Object.entries(WALLET_TYPES).map(([key, t]) => (

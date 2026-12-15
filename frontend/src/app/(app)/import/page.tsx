@@ -81,7 +81,7 @@ export default function ImportPage() {
   return (
     <>
       <PageHeader title="Импорт банковской выписки" description="Загрузите CSV из интернет-банка. Повторная загрузка того же файла не создаст дубликатов." />
-      <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_340px]">
+      <div className="grid grid-cols-1 *:min-w-0 gap-4 lg:grid-cols-[minmax(0,1fr)_340px]">
         <div className="grid content-start gap-4">
           <Card>
             <CardContent className="pt-5">

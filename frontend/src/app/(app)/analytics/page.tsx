@@ -43,7 +43,7 @@ export default function AnalyticsPage() {
   return (
     <>
       <PageHeader title="Аналитика" description={`Все суммы в ${currency} по вашим курсам валют.`} />
-      <div className="grid gap-4 lg:grid-cols-12">
+      <div className="grid grid-cols-1 *:min-w-0 gap-4 lg:grid-cols-12">
         <Card className="lg:col-span-12">
           <CardHeader className="flex-col sm:flex-row">
             <div>

@@ -54,7 +54,7 @@ export default function ReportsPage() {
   return (
     <>
       <PageHeader title="Отчёты и экспорт" description="CSV открывается в Excel и Google Таблицах. Печатная версия сохраняется в PDF через диалог печати." />
-      <div className="grid gap-4 lg:grid-cols-[360px_1fr]">
+      <div className="grid grid-cols-1 *:min-w-0 gap-4 lg:grid-cols-[360px_minmax(0,1fr)]">
         <div className="no-print grid content-start gap-4">
           <Card>
             <CardHeader>

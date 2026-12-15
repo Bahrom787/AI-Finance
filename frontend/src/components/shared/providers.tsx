@@ -12,6 +12,8 @@ import { ApiError } from "@/lib/api";
 function redirectToLogin() {
   if (!window.location.pathname.startsWith("/login")) {
     const next = encodeURIComponent(window.location.pathname + window.location.search);
+    // Outside React (mutation cache): a full navigation also drops every cached query of the old session.
+    // eslint-disable-next-line @next/next/no-location-assign-relative-destination
     window.location.assign(`/login?next=${next}`);
   }
 }

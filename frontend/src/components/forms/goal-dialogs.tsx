@@ -2,7 +2,7 @@
 
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useEffect, useState } from "react";
-import { Controller, useForm } from "react-hook-form";
+import { Controller, useForm, useWatch } from "react-hook-form";
 
 import { KindToggle } from "@/components/forms/kind-toggle";
 import { Button } from "@/components/ui/button";
@@ -21,7 +21,8 @@ const EMPTY: GoalForm = { name: "", target_amount: "", saved_amount: "", currenc
 
 export function GoalDialog({ open, onOpenChange, goal }: { open: boolean; onOpenChange: (o: boolean) => void; goal?: Goal }) {
   const form = useForm<GoalForm>({ resolver: zodResolver(goalSchema), defaultValues: EMPTY });
-  const { register, handleSubmit, reset, watch, formState } = form;
+  const { register, handleSubmit, reset, formState } = form;
+  const color = useWatch({ control: form.control, name: "color" });
   useEffect(() => {
     if (open)
       reset(
@@ -56,7 +57,7 @@ export function GoalDialog({ open, onOpenChange, goal }: { open: boolean; onOpen
           <Field label="Название" htmlFor="g-name" error={errors.name?.message}>
             <Input id="g-name" placeholder="Например, отпуск в Самарканде" maxLength={80} aria-invalid={!!errors.name} {...register("name")} />
           </Field>
-          <div className="grid gap-4 sm:grid-cols-[1fr_120px]">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-[1fr_120px]">
             <Field label="Сколько нужно" htmlFor="g-target" error={errors.target_amount?.message}>
               <Input id="g-target" inputMode="decimal" aria-invalid={!!errors.target_amount} {...register("target_amount")} />
             </Field>
@@ -68,7 +69,7 @@ export function GoalDialog({ open, onOpenChange, goal }: { open: boolean; onOpen
               </NativeSelect>
             </Field>
           </div>
-          <div className="grid gap-4 sm:grid-cols-2">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             {!goal && (
               <Field label="Уже накоплено" htmlFor="g-saved" error={errors.saved_amount?.message}>
                 <Input id="g-saved" inputMode="decimal" placeholder="0" {...register("saved_amount")} />
@@ -78,7 +79,7 @@ export function GoalDialog({ open, onOpenChange, goal }: { open: boolean; onOpen
               <Input id="g-deadline" type="date" {...register("deadline")} />
             </Field>
           </div>
-          <Controller control={form.control} name="icon" render={({ field }) => <IconPicker value={field.value} onChange={field.onChange} color={watch("color")} />} />
+          <Controller control={form.control} name="icon" render={({ field }) => <IconPicker value={field.value} onChange={field.onChange} color={color} />} />
           <Controller control={form.control} name="color" render={({ field }) => <ColorPicker value={field.value} onChange={field.onChange} />} />
           <DialogFooter>
             <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
@@ -95,16 +96,10 @@ export function GoalDialog({ open, onOpenChange, goal }: { open: boolean; onOpen
 }
 
 export function ContributeDialog({ goal, onOpenChange }: { goal: Goal | null; onOpenChange: (o: boolean) => void }) {
+  // State resets because the parent remounts this dialog with key={goal.id}.
   const [mode, setMode] = useState<"income" | "expense">("income");
   const [amount, setAmount] = useState("");
   const [error, setError] = useState<string | null>(null);
-  useEffect(() => {
-    if (goal) {
-      setMode("income");
-      setAmount("");
-      setError(null);
-    }
-  }, [goal]);
   const save = useFinanceMutation(
     (value: number) => api(`goals/${goal!.id}/contribute`, { method: "POST", body: { amount: value } }),
     { success: mode === "income" ? "Цель пополнена" : "Сумма снята с цели" },

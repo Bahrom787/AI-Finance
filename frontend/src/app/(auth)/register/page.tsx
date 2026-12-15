@@ -26,7 +26,8 @@ export default function RegisterPage() {
     defaultValues: { name: "", email: "", password: "", confirm: "", base_currency: "UZS" },
   });
 
-  const onSubmit = handleSubmit(async ({ confirm: _confirm, ...values }) => {
+  const onSubmit = handleSubmit(async ({ name, email, password, base_currency }) => {
+    const values = { name, email, password, base_currency };
     setError(null);
     try {
       await api("auth/register", { method: "POST", body: values });

@@ -36,7 +36,7 @@ export default function CategoriesPage() {
           <ErrorState error={categories.error} onRetry={() => categories.refetch()} />
         </Card>
       ) : (
-        <div className="grid items-start gap-4 lg:grid-cols-2">
+        <div className="grid grid-cols-1 *:min-w-0 items-start gap-4 lg:grid-cols-2">
           {groups.map((g) => {
             const items = categories.data.filter((c) => c.kind === g.kind);
             return (

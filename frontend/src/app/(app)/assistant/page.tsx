@@ -1,7 +1,7 @@
 "use client";
 
 import { Calculator, ChartPie, FileText, Lightbulb, Radar, Sparkles, Tags, Trash2 } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 
 import { isAINotConfigured, useAICategorize, useAIReport, type AITask } from "@/components/ai/ai-hooks";
 import { AIDisclaimer, AINotConfigured, AIThinking } from "@/components/ai/ai-states";
@@ -61,10 +61,6 @@ export default function AssistantPage() {
   const [shown, setShown] = useState<AIReport | null>(null);
   const removeReport = useFinanceMutation((id: string) => api(`ai/reports/${id}`, { method: "DELETE" }), { success: "Удалено" });
 
-  useEffect(() => {
-    if (report.data) setShown(report.data);
-  }, [report.data]);
-
   const run = () => {
     let body: Record<string, unknown> = { month };
     if (task === "explain") body = { month, metric };
@@ -75,7 +71,7 @@ export default function AssistantPage() {
       body = { month, monthly_income: value, priorities: priorities.trim() };
     }
     setShown(null);
-    report.mutate({ task, body });
+    report.mutate({ task, body }, { onSuccess: setShown });
   };
 
   const disabled = status.data && !status.data.enabled;
@@ -93,7 +89,7 @@ export default function AssistantPage() {
           <AINotConfigured />
         </div>
       )}
-      <div className="grid gap-4 lg:grid-cols-[360px_1fr]">
+      <div className="grid grid-cols-1 *:min-w-0 gap-4 lg:grid-cols-[360px_minmax(0,1fr)]">
         <div className="grid content-start gap-4">
           <Card>
             <CardHeader>

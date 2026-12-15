@@ -73,7 +73,7 @@ export default function CalendarPage() {
           <ErrorState error={calendar.error} onRetry={() => calendar.refetch()} />
         </Card>
       ) : (
-        <div className="grid gap-4 xl:grid-cols-[1fr_360px]">
+        <div className="grid grid-cols-1 *:min-w-0 gap-4 xl:grid-cols-[minmax(0,1fr)_360px]">
           <Card className="p-3 sm:p-5">
             <div className="grid grid-cols-7 gap-1 text-center text-xs text-muted-foreground" aria-hidden>
               {WEEKDAYS.map((d) => (
@@ -157,7 +157,7 @@ export default function CalendarPage() {
               ) : items.length === 0 ? (
                 <EmptyState icon={CalendarDays} title="Платежей нет" description="В этот период регулярных операций не запланировано." className="py-6" />
               ) : (
-                <ul className="grid gap-3">
+                <ul className="grid grid-cols-1 *:min-w-0 gap-3">
                   {items.map((i) => (
                     <li key={`${i.rule_id}-${i.date}`} className="flex items-start gap-3">
                       <div className="min-w-0 flex-1">

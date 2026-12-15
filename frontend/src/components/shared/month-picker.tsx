@@ -16,8 +16,11 @@ export function MonthPicker() {
       <Button variant="ghost" size="icon-sm" onClick={() => setMonth(shiftMonth(month, -1))} aria-label="Предыдущий месяц">
         <ChevronLeft />
       </Button>
-      <span className="min-w-[8.5rem] text-center text-sm font-medium tabular-nums" aria-live="polite">
-        {monthLabel(month)}
+      <span className="min-w-[4.75rem] text-center text-sm font-medium tabular-nums sm:min-w-[8.5rem]" aria-live="polite">
+        <span className="sm:hidden" aria-hidden>
+          {monthLabel(month, true)}
+        </span>
+        <span className="sr-only sm:not-sr-only">{monthLabel(month)}</span>
       </span>
       <Button variant="ghost" size="icon-sm" onClick={() => setMonth(shiftMonth(month, 1))} aria-label="Следующий месяц">
         <ChevronRight />

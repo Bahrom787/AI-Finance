@@ -2,7 +2,7 @@
 
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useEffect } from "react";
-import { Controller, useForm } from "react-hook-form";
+import { Controller, useForm, useWatch } from "react-hook-form";
 
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -48,7 +48,7 @@ export function RecurringDialog({ open, onOpenChange, rule, subscription }: { op
     is_subscription: subscription,
   });
   const form = useForm<RecurringForm>({ resolver: zodResolver(recurringSchema), defaultValues: empty() });
-  const { register, handleSubmit, reset, watch, formState } = form;
+  const { register, handleSubmit, reset, formState } = form;
   useEffect(() => {
     if (!open) return;
     reset(
@@ -84,7 +84,7 @@ export function RecurringDialog({ open, onOpenChange, rule, subscription }: { op
           }),
     { success: rule ? "Изменения сохранены" : subscription ? "Подписка добавлена" : "Регулярная операция добавлена" },
   );
-  const kind = watch("kind");
+  const kind = useWatch({ control: form.control, name: "kind" });
   const errors = formState.errors;
   const editing = Boolean(rule);
 
@@ -100,7 +100,7 @@ export function RecurringDialog({ open, onOpenChange, rule, subscription }: { op
           <Field label="Название" htmlFor="r-name" error={errors.name?.message}>
             <Input id="r-name" placeholder={subscription ? "Например, Netflix" : "Например, аренда квартиры"} maxLength={80} aria-invalid={!!errors.name} {...register("name")} />
           </Field>
-          <div className="grid gap-4 sm:grid-cols-2">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <Field label="Сумма" htmlFor="r-amount" error={errors.amount?.message}>
               <Input id="r-amount" inputMode="decimal" aria-invalid={!!errors.amount} {...register("amount")} />
             </Field>
@@ -116,7 +116,7 @@ export function RecurringDialog({ open, onOpenChange, rule, subscription }: { op
             </Field>
           </div>
           {!editing && (
-            <div className="grid gap-4 sm:grid-cols-[1fr_1fr_88px]">
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-[1fr_1fr_88px]">
               <Field label="Первое списание" htmlFor="r-start" error={errors.start_date?.message}>
                 <Input id="r-start" type="date" {...register("start_date")} />
               </Field>
@@ -133,7 +133,7 @@ export function RecurringDialog({ open, onOpenChange, rule, subscription }: { op
               </Field>
             </div>
           )}
-          <div className="grid gap-4 sm:grid-cols-2">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <Field label="Категория" htmlFor="r-cat">
               <NativeSelect id="r-cat" {...register("category_id")}>
                 <option value="">Без категории</option>

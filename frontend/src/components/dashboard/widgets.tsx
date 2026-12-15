@@ -18,7 +18,7 @@ export const BUDGET_TONE: Record<Budget["status"], string> = {
 
 export function BudgetList({ budgets, categories, currency, limit }: { budgets: Budget[]; categories: Map<string, Category>; currency: Currency; limit?: number }) {
   return (
-    <ul className="grid gap-4">
+    <ul className="grid grid-cols-1 *:min-w-0 gap-4">
       {budgets.slice(0, limit).map((b) => {
         const cat = b.category_id ? categories.get(b.category_id) : null;
         return (
@@ -54,7 +54,7 @@ export function UpcomingList({ items, currency }: { items: CalendarItem[]; curre
   if (!items.length)
     return <EmptyState icon={CalendarClock} title="Ближайших платежей нет" description="Добавьте подписку или регулярный платёж, и он появится здесь." className="py-6" />;
   return (
-    <ul className="grid gap-1">
+    <ul className="grid grid-cols-1 *:min-w-0 gap-1">
       {items.map((i) => (
         <li key={`${i.rule_id}-${i.date}`} className="flex items-center gap-3 rounded-lg py-1.5">
           <div className="grid w-10 shrink-0 text-center leading-tight">
@@ -93,11 +93,11 @@ export function GoalList({ goals, limit }: { goals: Goal[]; limit?: number }) {
       />
     );
   return (
-    <ul className="grid gap-4">
+    <ul className="grid grid-cols-1 *:min-w-0 gap-4">
       {goals.slice(0, limit).map((g) => (
         <li key={g.id} className="flex items-center gap-3">
           <IconTile name={g.icon} color={g.color} />
-          <div className="grid min-w-0 flex-1 gap-1.5">
+          <div className="grid min-w-0 flex-1 grid-cols-1 gap-1.5">
             <div className="flex items-baseline justify-between gap-2 text-sm">
               <span className="truncate font-medium">{g.name}</span>
               <span className="text-xs text-muted-foreground tabular-nums">{formatPercent(g.percent)}</span>
@@ -128,7 +128,7 @@ export function AnomalyList({ items, limit }: { items: Anomaly[]; limit?: number
       </div>
     );
   return (
-    <ul className="grid gap-2.5">
+    <ul className="grid grid-cols-1 *:min-w-0 gap-2.5">
       {items.slice(0, limit).map((a, i) => {
         const s = SEVERITY[a.severity];
         return (

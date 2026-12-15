@@ -20,7 +20,7 @@ export function TooltipCard({ title, rows, currency }: { title: string; rows: To
   return (
     <div className="min-w-44 rounded-xl border bg-popover px-3 py-2.5 text-xs shadow-lg">
       <p className="mb-1.5 font-medium text-foreground">{title}</p>
-      <ul className="grid gap-1">
+      <ul className="grid grid-cols-1 *:min-w-0 gap-1">
         {rows.map((r) => (
           <li key={r.label} className="flex items-center gap-2">
             <span className="size-2.5 rounded-[3px]" style={{ background: r.color }} aria-hidden />
@@ -35,8 +35,10 @@ export function TooltipCard({ title, rows, currency }: { title: string; rows: To
 
 /** Screen-reader table mirroring a chart (charts are never the only way to read data). */
 export function SrTable({ caption, columns, rows }: { caption: string; columns: string[]; rows: (string | number)[][] }) {
+  // Wrapped in a div: a <table> ignores width:1px and would widen the page.
   return (
-    <table className="sr-only">
+    <div className="sr-only">
+    <table>
       <caption>{caption}</caption>
       <thead>
         <tr>
@@ -57,6 +59,7 @@ export function SrTable({ caption, columns, rows }: { caption: string; columns: 
         ))}
       </tbody>
     </table>
+    </div>
   );
 }
 

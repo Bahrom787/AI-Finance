@@ -39,7 +39,7 @@ export default function GoalsPage() {
         }
       />
       {goals.isPending ? (
-        <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+        <div className="grid grid-cols-1 *:min-w-0 gap-4 md:grid-cols-2 xl:grid-cols-3">
           {Array.from({ length: 3 }, (_, i) => (
             <Skeleton key={i} className="h-56 rounded-[14px]" />
           ))}
@@ -53,7 +53,7 @@ export default function GoalsPage() {
           <EmptyState icon={Target} title="Целей пока нет" description="Подушка безопасности, отпуск, ноутбук — поставьте цель и пополняйте её." action={<Button onClick={() => setDialog({ open: true })}><Plus /> Создать цель</Button>} />
         </Card>
       ) : (
-        <ul className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+        <ul className="grid grid-cols-1 *:min-w-0 gap-4 md:grid-cols-2 xl:grid-cols-3">
           {goals.data.map((g) => {
             const done = g.percent >= 100;
             return (
@@ -115,7 +115,7 @@ export default function GoalsPage() {
         </ul>
       )}
       <GoalDialog open={dialog.open} onOpenChange={(open) => setDialog((d) => ({ ...d, open }))} goal={dialog.goal} />
-      <ContributeDialog goal={contribute} onOpenChange={(o) => !o && setContribute(null)} />
+      <ContributeDialog key={contribute?.id ?? "closed"} goal={contribute} onOpenChange={(o) => !o && setContribute(null)} />
       <ConfirmDialog
         open={!!toDelete}
         onOpenChange={(o) => !o && setToDelete(null)}

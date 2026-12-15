@@ -12,6 +12,10 @@ const eslintConfig = defineConfig([
     "out/**",
     "build/**",
     "next-env.d.ts",
+    // Generated/vendored third-party code (see scripts/vendor-*.py) is not linted.
+    "src/vendor/**",
+    "playwright-report/**",
+    "test-results/**",
   ]),
 ]);
 

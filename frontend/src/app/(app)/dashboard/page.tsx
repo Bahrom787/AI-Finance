@@ -104,7 +104,7 @@ export default function DashboardPage() {
   }
 
   return (
-    <div className="grid gap-4 lg:grid-cols-12">
+    <div className="grid grid-cols-1 *:min-w-0 gap-4 lg:grid-cols-12">
       <h1 className="sr-only">Обзор финансов за {monthLabel(month)}</h1>
 
       {/* Hero: total balance — the one loud element on the page. */}
@@ -153,12 +153,12 @@ export default function DashboardPage() {
             <CardDescription>Доля дохода, которая осталась после расходов</CardDescription>
           </div>
         </CardHeader>
-        <CardContent className="flex flex-1 items-center gap-5">
+        <CardContent className="flex flex-1 flex-wrap items-center gap-5">
           <div className="relative">
             <SavingsRing value={s?.savings_rate ?? null} />
             <span className="figure absolute inset-0 grid place-items-center text-xl">{s ? formatPercent(s.savings_rate) : "…"}</span>
           </div>
-          <div className="grid gap-2 text-sm">
+          <div className="grid min-w-[10rem] flex-1 gap-2 text-sm">
             <p className="text-muted-foreground">
               {s?.savings_rate === null || s?.savings_rate === undefined
                 ? "В этом месяце ещё нет доходов."
