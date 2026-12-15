@@ -9,6 +9,8 @@ import { useTheme } from "next-themes";
 import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 
+import { LiquidLogo } from "@/components/brand/liquid-logo";
+import { LogoMark } from "@/components/brand/logo-mark";
 import { BrowserOnly } from "@/components/shared/browser-only";
 import { MonthProvider } from "@/components/shared/month-context";
 import { MonthPicker } from "@/components/shared/month-picker";
@@ -28,15 +30,7 @@ import { QuickAddProvider, useQuickAdd } from "./quick-add";
 function Logo() {
   return (
     <Link href="/dashboard" className="flex items-center gap-2.5 rounded-lg px-1 py-1">
-      {/* Eight-point star: a nod to Central Asian tile geometry. */}
-      <svg viewBox="0 0 32 32" className="size-8 shrink-0" aria-hidden>
-        <rect width="32" height="32" rx="9" className="fill-primary" />
-        <path
-          d="M16 5l3.2 4.3 5.3-.8-.8 5.3L28 16l-4.3 3.2.8 5.3-5.3-.8L16 28l-3.2-4.3-5.3.8.8-5.3L4 16l4.3-3.2-.8-5.3 5.3.8z"
-          className="fill-primary-foreground/90"
-          transform="translate(16 16) scale(.62) translate(-16 -16)"
-        />
-      </svg>
+      <LiquidLogo size={32} mode="hover" />
       <span className="text-[15px] font-semibold tracking-tight">Smart Finance</span>
     </Link>
   );
@@ -187,6 +181,8 @@ function ShellInner({ children }: { children: React.ReactNode }) {
   }, [me.error, router]);
   useAutoPostRecurring(me.isSuccess);
 
+  if (me.isPending) return <BrandLoader />;
+
   const logout = async () => {
     try {
       await api("auth/logout", { method: "POST" });
@@ -227,6 +223,26 @@ function ShellInner({ children }: { children: React.ReactNode }) {
         </main>
       </div>
       <CommandMenu open={commandOpen} onOpenChange={setCommandOpen} onLogout={logout} />
+    </div>
+  );
+}
+
+/**
+ * Branded loading screen. The static mark shows instantly; the liquid (WebGL) version mounts only if
+ * loading takes longer than 400 ms, so fast loads never pay for shader start-up.
+ */
+function BrandLoader() {
+  const [slow, setSlow] = useState(false);
+  useEffect(() => {
+    const t = setTimeout(() => setSlow(true), 400);
+    return () => clearTimeout(t);
+  }, []);
+  return (
+    <div className="grid min-h-dvh place-items-center" role="status" aria-label="Загружаем ваши финансы">
+      <div className="flex flex-col items-center gap-4">
+        {slow ? <LiquidLogo size={72} /> : <LogoMark className="size-[72px]" />}
+        <p className="text-sm text-muted-foreground">Загружаем ваши финансы…</p>
+      </div>
     </div>
   );
 }

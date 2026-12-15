@@ -16,7 +16,7 @@ export function WalletCard({ wallet, baseCurrency, className, children }: { wall
   const type = WALLET_TYPES[wallet.type];
   return (
     <article
-      className={cn("relative isolate flex aspect-[1.62] min-w-[248px] flex-col justify-between overflow-hidden rounded-[20px] p-5 text-white", wallet.archived && "opacity-60 grayscale", className)}
+      className={cn("relative isolate flex aspect-[1.62] min-w-[248px] flex-col justify-between overflow-hidden rounded-[20px] p-5 text-white shadow-[0_18px_40px_-24px_rgb(8_16_40/0.6)] transition-[transform,box-shadow] duration-300 hover:-translate-y-0.5 hover:shadow-[0_26px_50px_-24px_rgb(8_16_40/0.7)]", wallet.archived && "opacity-60 grayscale", className)}
       style={{ background: `linear-gradient(140deg, ${wallet.color} 0%, color-mix(in oklab, ${wallet.color} 62%, #050a18) 100%)` }}
       aria-label={`${wallet.name}: ${formatMoney(wallet.balance, wallet.currency)}`}
     >

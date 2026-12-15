@@ -164,7 +164,7 @@ export default function AssistantPage() {
         </div>
 
         <div className="grid content-start gap-4">
-          <Card className="min-h-80">
+          <Card className={cn("min-h-80", report.isPending && "border-beam")} aria-busy={report.isPending}>
             <CardHeader>
               <div>
                 <CardTitle>{shown?.title ?? "Результат"}</CardTitle>

@@ -9,6 +9,8 @@ import { CashflowChart } from "@/components/charts/cashflow-chart";
 import { CategoryDonut } from "@/components/charts/category-donut";
 import { AnomalyList, BudgetList, GoalList, UpcomingList } from "@/components/dashboard/widgets";
 import { WalletCard } from "@/components/dashboard/wallet-card";
+import { useEffectsLevel } from "@/components/effects/effects-level";
+import { ShaderBackdrop } from "@/components/effects/shader-backdrop";
 import { useQuickAdd } from "@/components/layout/quick-add";
 import { useMonth } from "@/components/shared/month-context";
 import { Delta } from "@/components/shared/money";
@@ -57,6 +59,7 @@ function SavingsRing({ value }: { value: number | null }) {
 export default function DashboardPage() {
   const { month } = useMonth();
   const { openNew } = useQuickAdd();
+  const effects = useEffectsLevel();
   const me = useMe();
   const currency: Currency = me.data?.base_currency ?? "UZS";
   const summary = useSummary(month);
@@ -105,8 +108,10 @@ export default function DashboardPage() {
       <h1 className="sr-only">Обзор финансов за {monthLabel(month)}</h1>
 
       {/* Hero: total balance — the one loud element on the page. */}
-      <Card className="girih relative overflow-hidden lg:col-span-8">
-        <div className="bg-gradient-to-r from-card via-card/95 to-card/70 px-5 py-6 sm:px-7 sm:py-7">
+      <Card className="girih relative isolate overflow-hidden lg:col-span-8">
+        {/* Live brand gradient only on capable devices; text always sits on an opaque veil. */}
+        {effects === "full" && <ShaderBackdrop className="-z-10" intensity={0.7} distance={1.8} />}
+        <div className="bg-gradient-to-r from-card via-card/95 to-card/60 px-5 py-6 sm:px-7 sm:py-7">
           <p className="text-sm text-muted-foreground">Всего на счетах</p>
           {summary.isPending ? (
             <Skeleton className="mt-3 h-12 w-72" />

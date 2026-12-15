@@ -109,7 +109,7 @@ export default function ReportsPage() {
           </Card>
         </div>
 
-        <Card className="print:border-0">
+        <Card className={report.isPending ? "border-beam print:border-0" : "print:border-0"}>
           <CardHeader>
             <div>
               <CardTitle className="text-lg">Отчёт за {monthLabel(month).toLowerCase()}</CardTitle>
