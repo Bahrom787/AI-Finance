@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowLeftRight, ChevronLeft, ChevronRight, Plus, Search, Sparkles, Trash2, X } from "lucide-react";
+import { ArrowLeftRight, ChevronLeft, ChevronRight, Plus, Search, SlidersHorizontal, Sparkles, Trash2, X } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 
 import { useAICategorize } from "@/components/ai/ai-hooks";
@@ -53,6 +53,7 @@ export default function TransactionsPage() {
   const [page, setPage] = useState(1);
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [confirmBulk, setConfirmBulk] = useState(false);
+  const [filtersOpen, setFiltersOpen] = useState(false); // mobile only
   const q = useDebounced(search.trim());
 
   const range = period === "month" ? monthRange(month) : null;
@@ -122,12 +123,27 @@ export default function TransactionsPage() {
       />
 
       <Card>
-        <div className="grid gap-2 border-b p-4 sm:grid-cols-2 lg:grid-cols-[minmax(200px,1.6fr)_repeat(5,minmax(0,1fr))]">
-          <label className="relative sm:col-span-2 lg:col-span-1">
-            <span className="sr-only">Поиск по описанию</span>
-            <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden />
-            <Input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Поиск по описанию" className="pl-9" maxLength={100} />
-          </label>
+        <div className="grid grid-cols-1 gap-2 border-b p-3 *:min-w-0 sm:grid-cols-2 sm:p-4 lg:grid-cols-[minmax(200px,1.6fr)_repeat(5,minmax(0,1fr))]">
+          <div className="flex gap-2 sm:col-span-2 lg:col-span-1">
+            <label className="relative min-w-0 flex-1">
+              <span className="sr-only">Поиск по описанию</span>
+              <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden />
+              <Input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Поиск по описанию" className="pl-9" maxLength={100} />
+            </label>
+            <Button
+              variant="outline"
+              size="icon"
+              className="relative shrink-0 sm:hidden"
+              aria-expanded={filtersOpen}
+              aria-controls="tx-filters"
+              aria-label="Фильтры"
+              onClick={() => setFiltersOpen((o) => !o)}
+            >
+              <SlidersHorizontal />
+              {filtersActive && <span className="absolute top-1.5 right-1.5 size-2 rounded-full bg-primary" aria-hidden />}
+            </Button>
+          </div>
+          <div id="tx-filters" className={cn("contents", !filtersOpen && "max-sm:hidden")}>
           <NativeSelect aria-label="Период" value={period} onChange={(e) => setPeriod(e.target.value as "month" | "all")}>
             <option value="month">{monthLabel(month)}</option>
             <option value="all">За всё время</option>
@@ -160,6 +176,7 @@ export default function TransactionsPage() {
             <option value="amount_desc">Сначала крупные</option>
             <option value="amount_asc">Сначала мелкие</option>
           </NativeSelect>
+          </div>
         </div>
 
         {selected.size > 0 && (
@@ -245,16 +262,18 @@ export default function TransactionsPage() {
                       className={cn("group cursor-pointer border-b last:border-0 hover:bg-muted/60", selected.has(t.id) && "bg-accent/40")}
                       onClick={() => openEdit(t)}
                     >
-                      <td className="w-10 py-3 pl-4 align-middle" onClick={(e) => e.stopPropagation()}>
+                      <td className="w-8 py-3 pl-3 align-middle sm:w-10 sm:pl-4" onClick={(e) => e.stopPropagation()}>
                         <input type="checkbox" aria-label={`Выбрать ${t.description || "операцию"}`} className="size-4 accent-[var(--primary)]" checked={selected.has(t.id)} onChange={() => toggle(t.id)} />
                       </td>
                       <td className="py-3 pr-3">
                         <div className="flex items-center gap-3">
-                          <IconTile name={cat?.icon ?? "circle-help"} color={cat?.color ?? "#94a3b8"} size="sm" />
+                          <span className="hidden sm:contents">
+                            <IconTile name={cat?.icon ?? "circle-help"} color={cat?.color ?? "#94a3b8"} size="sm" />
+                          </span>
                           <div className="min-w-0">
                             <button
                               type="button"
-                              className="block max-w-[38vw] truncate text-left font-medium outline-none focus-visible:underline sm:max-w-[22rem]"
+                              className="line-clamp-2 text-left font-medium break-words outline-none focus-visible:underline sm:line-clamp-1 sm:max-w-[22rem]"
                               onClick={(e) => {
                                 e.stopPropagation();
                                 openEdit(t);
@@ -289,7 +308,7 @@ export default function TransactionsPage() {
                       </td>
                       <td className="hidden py-3 pr-3 text-muted-foreground lg:table-cell">{wallet?.name ?? "—"}</td>
                       <td className="hidden py-3 pr-3 whitespace-nowrap text-muted-foreground md:table-cell">{formatDate(t.date, period === "all")}</td>
-                      <td className="py-3 pr-5 text-right">
+                      <td className="py-3 pr-4 text-right sm:pr-5">
                         <Amount value={t.amount} currency={t.currency} kind={t.kind} />
                         {t.currency !== currency && <p className="text-xs text-muted-foreground">≈ {formatMoney(t.amount_base, currency)}</p>}
                       </td>

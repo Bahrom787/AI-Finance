@@ -118,26 +118,26 @@ export default function DashboardPage() {
           ) : summary.isError ? (
             <ErrorState error={summary.error} onRetry={() => summary.refetch()} className="items-start px-0 py-3 text-left" />
           ) : (
-            <p className="figure mt-2 text-[34px] leading-none break-all sm:text-[52px]">{formatMoney(s!.total_balance, currency)}</p>
+            <p className="figure mt-2 text-[clamp(1.55rem,7.6vw,3.25rem)] leading-none whitespace-nowrap">{formatMoney(s!.total_balance, currency)}</p>
           )}
           <dl className="mt-7 grid grid-cols-2 gap-4 sm:grid-cols-3">
             <div>
               <dt className="flex items-center gap-1.5 text-[13px] text-muted-foreground">
                 <ArrowDownLeft className="size-3.5 text-income" aria-hidden /> Доходы за месяц
               </dt>
-              <dd className="mt-1 text-lg font-semibold tabular-nums">{s ? formatMoney(s.income, currency) : <Skeleton className="h-6 w-28" />}</dd>
+              <dd className="mt-1 text-base font-semibold tabular-nums sm:text-lg">{s ? formatMoney(s.income, currency) : <Skeleton className="h-6 w-28" />}</dd>
               {s && <Delta value={percentChange(s.prev_income, s.income)} />}
             </div>
             <div>
               <dt className="flex items-center gap-1.5 text-[13px] text-muted-foreground">
                 <ArrowUpRight className="size-3.5 text-expense" aria-hidden /> Расходы за месяц
               </dt>
-              <dd className="mt-1 text-lg font-semibold tabular-nums">{s ? formatMoney(s.expense, currency) : <Skeleton className="h-6 w-28" />}</dd>
+              <dd className="mt-1 text-base font-semibold tabular-nums sm:text-lg">{s ? formatMoney(s.expense, currency) : <Skeleton className="h-6 w-28" />}</dd>
               {s && <Delta value={percentChange(s.prev_expense, s.expense)} inverse />}
             </div>
             <div className="col-span-2 sm:col-span-1">
               <dt className="text-[13px] text-muted-foreground">Итог месяца</dt>
-              <dd className={`mt-1 text-lg font-semibold tabular-nums ${s && s.net < 0 ? "text-expense" : "text-income"}`}>
+              <dd className={`mt-1 text-base font-semibold tabular-nums sm:text-lg ${s && s.net < 0 ? "text-expense" : "text-income"}`}>
                 {s ? formatMoney(s.net, currency, { signed: true }) : <Skeleton className="h-6 w-28" />}
               </dd>
               <ExplainButton metric="net_cashflow" label="Что это значит" />
