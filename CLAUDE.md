@@ -65,8 +65,9 @@ ruff check . && ruff format --check . && mypy app
 npm ci
 BACKEND_URL=http://localhost:8000 npm run dev    # http://localhost:3000
 npm run lint && npm run typecheck && npm test     # eslint, tsc, vitest
-npm run test:e2e                                  # Playwright (нужны запущенные backend + frontend)
-npm run build
+npm run build && npm start                        # production-сервер
+npm run test:e2e                                  # Playwright (нужны запущенные backend :8000 и frontend :3000;
+                                                  # для повторных прогонов backend с RATE_LIMIT_DEMO_PER_HOUR=200)
 
 # Всё вместе
 docker compose up --build
@@ -115,7 +116,12 @@ docker compose up --build
   `LegendItem`, таблица для скринридеров `SrTable`. Больше 7 сегментов → «Другое».
 - Иконки: только Lucide; иконки категорий/целей — из белого списка `components/shared/icon.tsx`.
 - Доступность: видимый фокус, `aria-*` у полей (`Field`), `prefers-reduced-motion` глобально гасит анимации.
-- Адаптивность: проверять 320, 375, 768, 1024, 1440, 1920, 2560 px.
+- Адаптивность: проверять 320, 375, 768, 1024, 1440, 1920, 2560 px (`e2e/responsive.spec.ts` делает это автоматически).
+- **Правило сеток (найдено тестами переполнения):** у любого `grid` с брейкпоинтами задавай базовую колонку и
+  разрешай детям сжиматься: `grid grid-cols-1 *:min-w-0 lg:grid-cols-12`. Без этого горизонтальные ленты
+  (кошельки), `truncate` и `whitespace-nowrap` раздвигают страницу на мобильных. Таблицы для скринридеров —
+  внутри `div.sr-only` (у `<table>` нельзя ужать ширину). Денежные суммы форматируй только через
+  `formatMoney` — он ставит неразрывный пробел перед «сум»/«₽».
 
 ## 6. Визуальные эффекты и сторонние репозитории
 
@@ -136,6 +142,11 @@ docker compose up --build
 
 - Пакет: `@shadergradient/react` (MIT). Пиры: `three`, `@react-three/fiber` (v9 для React 19),
   `three-stdlib`, `camera-controls`; dev: `@types/three`.
+- **`three` закреплён на `0.186.0` (и `@types/three@0.186`)** — проверено: в 0.187 удалён шейдерный чанк
+  `cube_uv_reflection_fragment`, и ShaderGradient падает с `Can not resolve #include`. Не обновлять three, пока
+  ShaderGradient не выпустит совместимую версию; после обновления проверить страницу входа в браузере.
+- Параметр `distance` (камера) у `ShaderBackdrop`: для широких низких контейнеров ставь ~1.8, иначе плоскость
+  не покрывает канвас и видна диагональная граница.
 - Обёртка: `components/effects/shader-backdrop.tsx` (динамический импорт). Палитра — из токенов бренда
   (лазурит / бирюза / шафран), `grain="off"`, низкий `uSpeed`, `pixelDensity` ≤ 1, `lazyLoad`.
 - Где используется: фон панели на страницах входа/регистрации; мягкий акцент в hero-карточке
@@ -155,7 +166,15 @@ docker compose up --build
   навигации, модалок и выпадающих меню, где содержимое под стеклом меняется. Для них — CSS-стекло
   (`.glass`, `backdrop-filter`) из дизайн-системы.
 - React-обёртка: `components/effects/liquid-glass.tsx` (создание в `useEffect`, `destroy` при размонтировании,
-  пересъёмка снимка при resize/смене темы).
+  пересъёмка снимка при resize/смене темы). Дети рендерятся через портал — это настоящие DOM-узлы
+  (клавиатура и скринридеры работают); `Button` библиотеки (div с onClick) не используем — он недоступен с клавиатуры.
+- Проверенные подводные камни: (1) html2canvas 1.4.1 не понимает `oklab/oklch/color-mix`, которые генерирует
+  Tailwind v4 → снимок падает. Решение — `components/effects/snapshot-sanitizer.ts` (через патч `onclone`
+  переписывает цвета клона в rgba). (2) Канвас библиотеки имеет `z-index:-1` — контейнеру нужен
+  `isolation: isolate` (класс `.sf-liquid-glass` в `vendor/liquid-glass/glass.css`), иначе стекло уходит под карточку.
+  (3) WebGL-канвасы помечай `data-glass-ignore`, чтобы html2canvas их пропускал.
+- Обновление вендорной копии: `git clone https://github.com/dashersw/liquid-glass-js /tmp/lg && npm run vendor:liquid-glass -- /tmp/lg`
+  (скрипт падает, если какой-то патч больше не применяется — тогда разберись вручную).
 
 ### 6.3 Liquid Logo — https://github.com/collidingScopes/liquid-logo
 
@@ -164,8 +183,10 @@ docker compose up --build
 - Реализация: `components/brand/liquid-logo.tsx` + `components/brand/liquid-logo-shader.ts`.
   Текстура — наш логотип (восьмиконечная звезда из `components/brand/logo-mark.tsx`), растеризованный в canvas.
   Форма логотипа не меняется: эффект рисуется только внутри альфа-маски. Цвета приведены к бренду.
-- Где: крупный знак на экране входа, экран загрузки приложения, логотип в сайдбаре (анимируется
-  только при наведении). Без WebGL / reduced motion → статичный SVG.
+- Где: крупный знак на экране входа, экран загрузки приложения (WebGL включается, только если загрузка
+  дольше 400 мс), логотип в сайдбаре (анимируется только при наведении). Без WebGL / уровень `static` →
+  статичный SVG; уровень `lite` → один кадр без анимации.
+- Обновление шейдера: `npm run vendor:liquid-logo -- /path/to/liquid-logo-checkout`.
 
 ### 6.4 Ruflo — https://github.com/ruvnet/ruflo (инструмент разработки, не зависимость приложения)
 
@@ -182,6 +203,12 @@ docker compose up --build
 - Агентам не давать доступ к секретам, персональным данным и системным файлам.
 
 ## 7. Производительность
+
+Замеры (production build, `next start`): начальная загрузка `/dashboard` ≈ 420 КБ gzip, из них Recharts ≈ 120 КБ.
+three/R3F (≈ 1,1 МБ raw), html2canvas + liquid glass (≈ 230 КБ raw), react-markdown и стек форм
+(react-hook-form + zod) в начальный бандл **не входят** — грузятся при первом использовании.
+Автоопределение уровня эффектов: ≤ 4 ядер **или** ≤ 4 ГБ памяти **или** экран < 768 px → `lite`; оба слабых → `static`.
+
 
 - Тяжёлое (three/R3F, html2canvas, шейдеры) — только динамический импорт и только на нужных экранах.
 - Цель — стабильные 60 FPS; при падении — понижать уровень эффектов, а не функциональность.
