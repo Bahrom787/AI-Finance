@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import uuid
-from datetime import date
+from datetime import date, timedelta
 from decimal import Decimal
 from types import SimpleNamespace
 
@@ -237,3 +237,33 @@ def test_parse_json_object_handles_fences() -> None:
     assert parse_json_object('Вот ответ: {"a": 1} спасибо') == {"a": 1}
     with pytest.raises(AIError):
         parse_json_object("no json here")
+
+
+# ------------------------------------------------------------------ review regressions
+def test_occurrence_jump_matches_naive_walk() -> None:
+    """occurrences_between starts from an O(1) estimate; it must equal a walk from occurrence 0."""
+    import random
+
+    rng = random.Random(7)
+    for _ in range(300):
+        r = rule(
+            start_date=date(2001, 1, 1) + timedelta(days=rng.randrange(0, 9000)),
+            frequency=rng.choice(["daily", "weekly", "monthly", "yearly"]),
+            interval_count=rng.randint(1, 12),
+        )
+        window_start = r.start_date + timedelta(days=rng.randrange(-30, 3000))
+        window_end = window_start + timedelta(days=rng.randrange(0, 400))
+        naive = []
+        n = 0
+        while (d := occurrence(r, n)) <= window_end:
+            if d >= window_start:
+                naive.append(d)
+            n += 1
+        assert list(occurrences_between(r, window_start, window_end)) == naive
+
+
+def test_rate_limiter_memory_is_bounded() -> None:
+    limiter = SlidingWindowLimiter(max_keys=100)
+    for i in range(1000):
+        limiter.hit(f"spoofed-{i}", 5, 60)
+    assert len(limiter._hits) == 100

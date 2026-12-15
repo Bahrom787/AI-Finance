@@ -35,5 +35,26 @@ def days_in_month(month_start: date) -> int:
     return calendar.monthrange(month_start.year, month_start.month)[1]
 
 
+_MONTHS_RU = (
+    "январь",
+    "февраль",
+    "март",
+    "апрель",
+    "май",
+    "июнь",
+    "июль",
+    "август",
+    "сентябрь",
+    "октябрь",
+    "ноябрь",
+    "декабрь",
+)
+
+
+def month_title(value: date) -> str:
+    """Human-readable month for UI titles: "декабрь 2026"."""
+    return f"{_MONTHS_RU[value.month - 1]} {value.year}"
+
+
 def current_month(today: date | None = None) -> date:
     return (today or date.today()).replace(day=1)

@@ -63,6 +63,10 @@ describe("safeNextPath", () => {
     ["//evil.example", "/dashboard"],
     ["/\\evil", "/dashboard"],
     ["/login", "/dashboard"],
+    ["/\t/evil.com", "/dashboard"],
+    ["/%09/evil.com".replace("%09", "\t"), "/dashboard"],
+    ["/../..//evil.com", "/dashboard"],
+    ["/goals#top", "/goals#top"],
     [null, "/dashboard"],
   ])("%s → %s", (input, expected) => expect(safeNextPath(input)).toBe(expected));
 });

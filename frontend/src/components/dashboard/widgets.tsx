@@ -139,7 +139,10 @@ export function AnomalyList({ items, limit }: { items: Anomaly[]; limit?: number
             </span>
             <div className="min-w-0">
               <p className="text-sm font-medium">{a.title}</p>
-              <p className="text-[13px] text-muted-foreground">{a.detail}</p>
+              <p className="text-[13px] text-muted-foreground">
+                {a.description ? `${a.description}: ` : ""}
+                {a.detail}
+              </p>
             </div>
           </li>
         );

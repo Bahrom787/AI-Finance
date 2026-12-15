@@ -67,8 +67,12 @@ def _filtered(
     if kind:
         query = query.where(Transaction.kind == kind)
     if q:
-        pattern = f"%{q.replace('%', r'\%').replace('_', r'\_')}%"
-        query = query.where(or_(Transaction.description.ilike(pattern), Transaction.note.ilike(pattern)))
+        # Escape the escape character first, then LIKE wildcards.
+        escaped = q.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+        pattern = f"%{escaped}%"
+        query = query.where(
+            or_(Transaction.description.ilike(pattern, escape="\\"), Transaction.note.ilike(pattern, escape="\\"))
+        )
     return query
 
 

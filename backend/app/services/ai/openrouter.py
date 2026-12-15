@@ -35,7 +35,7 @@ class OpenRouterClient:
         self.settings = settings or get_settings()
         self._transport = transport  # injectable for tests
 
-    def _ensure_enabled(self) -> None:
+    def ensure_enabled(self) -> None:
         if not self.settings.ai_enabled:
             raise AIError(
                 "ai_not_configured",
@@ -51,7 +51,7 @@ class OpenRouterClient:
         temperature: float = 0.3,
         max_tokens: int = 1500,
     ) -> Completion:
-        self._ensure_enabled()
+        self.ensure_enabled()
         body: dict[str, Any] = {
             "model": self.settings.openrouter_model,
             "messages": messages,

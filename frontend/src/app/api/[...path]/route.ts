@@ -23,7 +23,11 @@ async function forward(request: NextRequest, context: { params: Promise<{ path: 
     const value = request.headers.get(name);
     if (value) headers.set(name, value);
   }
-  const clientIp = request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ?? request.headers.get("x-real-ip");
+  // Client IP for per-IP rate limits. Next.js only sets X-Forwarded-For when the client did not send one, so the
+  // left-most entry is attacker-controlled. Use the right-most entry: the address seen by the closest proxy
+  // (your load balancer, or Next itself). Deploy behind a reverse proxy that appends/overwrites this header.
+  // The API additionally throttles per account and globally, so spoofed IPs cannot bypass those limits.
+  const clientIp = request.headers.get("x-forwarded-for")?.split(",").at(-1)?.trim();
   if (clientIp) headers.set("x-forwarded-for", clientIp);
 
   const hasBody = !["GET", "HEAD"].includes(request.method);

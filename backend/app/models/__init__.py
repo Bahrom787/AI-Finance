@@ -109,6 +109,14 @@ class Transaction(TimestampMixin, Base):
             postgresql_where="import_hash IS NOT NULL",
             sqlite_where="import_hash IS NOT NULL",
         ),
+        # A recurring rule can post at most one transaction per occurrence date (guards against races).
+        Index(
+            "uq_transactions_recurring_date",
+            "recurring_id",
+            "date",
+            unique=True,
+            postgresql_where="recurring_id IS NOT NULL",
+        ),
     )
 
     id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=_uuid)

@@ -22,7 +22,7 @@ from app.services import analytics
 from app.services.ai.openrouter import OpenRouterClient, parse_json_object
 from app.services.anomalies import find_anomalies
 from app.services.currency import Rates, convert
-from app.services.periods import add_months, format_month
+from app.services.periods import add_months, format_month, month_title
 from app.services.recurring import monthly_cost
 
 MIN_CONFIDENCE = 0.55
@@ -122,6 +122,7 @@ class AIService:
 
     # ----------------------------------------------------------- categorisation
     def categorize(self, transaction_ids: list[uuid.UUID] | None) -> dict[str, Any]:
+        self.client.ensure_enabled()  # never answer 200 without a configured provider
         query = select(Transaction).where(Transaction.user_id == self.user.id)
         if transaction_ids:
             query = query.where(Transaction.id.in_(transaction_ids))
@@ -213,7 +214,7 @@ class AIService:
         ctx = build_context(self.db, self.user, self.rates, month)
         return self._generate(
             "spending_analysis",
-            f"Анализ расходов за {format_month(month)}",
+            f"Анализ расходов: {month_title(month)}",
             format_month(month),
             "Проанализируй структуру расходов за месяц: основные статьи и их доли, что изменилось относительно "
             "прошлого месяца, регулярные платежи и подписки, 3 конкретные идеи для оптимизации с оценкой экономии.",
@@ -227,9 +228,7 @@ class AIService:
             "почему каждое может быть важно, на что обратить внимание и что можно сделать. "
             "Если список пуст — скажи, что заметных отклонений нет, и кратко опиши стабильность расходов."
         )
-        return self._generate(
-            "anomalies", f"Необычные изменения за {format_month(month)}", format_month(month), task, ctx
-        )
+        return self._generate("anomalies", f"Необычные изменения: {month_title(month)}", format_month(month), task, ctx)
 
     def monthly_report(self, month: date) -> AIReport:
         ctx = build_context(self.db, self.user, self.rates, month)
@@ -238,7 +237,7 @@ class AIService:
             "норма сбережений), ### Структура расходов, ### Бюджеты, ### Цели, ### Что стоит отметить, "
             "### План на следующий месяц (3–5 пунктов). До 500 слов."
         )
-        return self._generate("monthly_report", f"Отчёт за {format_month(month)}", format_month(month), task, ctx, 2200)
+        return self._generate("monthly_report", f"Отчёт за {month_title(month)}", format_month(month), task, ctx, 2200)
 
     def explain_metric(self, metric: str, month: date) -> AIReport:
         ctx = build_context(self.db, self.user, self.rates, month)
@@ -261,7 +260,7 @@ class AIService:
         )
         return self._generate(
             "budget_plan",
-            f"План бюджета на {format_month(add_months(month, 1))}",
+            f"План бюджета: {month_title(add_months(month, 1))}",
             format_month(add_months(month, 1)),
             task,
             ctx,

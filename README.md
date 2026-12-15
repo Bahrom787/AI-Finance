@@ -65,7 +65,11 @@ OpenRouter. The interface is in Russian.
   cannot add and cross-origin scripts cannot send without a CORS pre-flight (never allowed).
 - **Authorisation.** Every query is scoped by `user_id`; single objects are loaded via `get_owned()`, and a
   foreign object returns 404.
-- **Rate limiting.** Sliding window per IP for auth and demo creation, per user for AI and general API use.
+- **Rate limiting.** Sliding window per IP for auth and demo creation, per user for AI and general API use,
+  plus limits that do not depend on the client IP: login attempts per account and a global cap on demo sandboxes.
+  Limiter memory is bounded (LRU).
+- **Content-Security-Policy.** Same-origin only; images limited to `self`/`data:`/`blob:`. AI Markdown never renders
+  images and shows links as plain text, so a prompt-injected image cannot exfiltrate data.
 - **Money.** `NUMERIC(18,2)`/`Decimal` on the server; amounts are always positive with an `income`/`expense`
   kind; a transaction's currency is its wallet's currency. Rates are stored against UZS as pivot.
 - **AI data minimisation.** Report prompts contain aggregates only (totals per category/month, budgets,
@@ -155,6 +159,7 @@ On the login screen, **"Открыть демо с примерами данны
 | `COOKIE_SECURE` | `false` | set `true` behind HTTPS |
 | `TRUST_PROXY` | `true` | trust `X-Forwarded-For` (API reachable only via the web proxy/LB) |
 | `RATE_LIMIT_AUTH_PER_MINUTE` / `_AI_PER_MINUTE` / `_DEFAULT_PER_MINUTE` / `_DEMO_PER_HOUR` | 10 / 15 / 300 / 10 | rate limits |
+| `RATE_LIMIT_LOGIN_PER_ACCOUNT_PER_MINUTE` / `RATE_LIMIT_DEMO_GLOBAL_PER_HOUR` | 5 / 300 | IP-independent limits |
 | `OPENROUTER_API_KEY` | empty | enables AI features |
 | `OPENROUTER_MODEL` | `openrouter/auto` | any OpenRouter model id |
 | `APP_PUBLIC_URL` | `http://localhost:3000` | sent to OpenRouter as `HTTP-Referer` |
@@ -206,6 +211,11 @@ npm run build && npm start &
 npm run test:e2e
 ```
 
+Backend: 61 tests (unit + integration), including regression tests for the issues found in the independent
+security review (CSRF with non-Bearer `Authorization`, per-account login throttling, CSV export cells, LIKE escaping,
+recurring date bounds, AI data minimisation). Frontend: 44 Vitest tests (formatting, validation, safe redirects,
+API client, components, snapshot sanitiser).
+
 E2E covers registration, wallet and transaction creation, client-side validation, CSV import idempotency,
 every screen of the demo account without console errors, the command menu, the "AI not configured" state,
 marking a payment as paid, and horizontal-overflow checks at 320, 375, 768, 1024, 1440, 1920 and 2560 px.
@@ -221,7 +231,9 @@ docker compose exec api python -m app.seed   # optional demo account
 
 - The API container runs `alembic upgrade head` on start, then uvicorn with 2 workers, as a non-root user.
 - The web image is a Next.js `standalone` build; `BACKEND_URL` is read at runtime.
-- Put both behind HTTPS and set `COOKIE_SECURE=true`.
+- Put the web container behind a reverse proxy/load balancer with HTTPS that **overwrites or appends**
+  `X-Forwarded-For` with the real client address, and set `COOKIE_SECURE=true`. Next.js only sets that header when
+  the client did not, so without such a proxy per-IP limits can be spoofed (per-account and global limits still apply).
 - CI (`.github/workflows/ci.yml`): Ruff, mypy and pytest on PostgreSQL; ESLint, tsc, Vitest and the production
   build; Playwright E2E against the built app; Docker image builds.
 
@@ -247,6 +259,9 @@ Magic UI; no third-party component source was copied.
 - **Exchange rates are manual and current-only**: historical analytics are converted with today's rates.
 - **No transfers between wallets** as a dedicated operation (record as expense + income).
 - **Rate limiter is in-process**: with several API instances, move it to Redis.
+- **Logout is stateless**: it clears the cookie; the JWT itself stays valid until expiry unless the password is
+  changed (which revokes all sessions).
+- **Resuming a paused recurring operation skips** the occurrences that fell inside the pause (by design).
 - **Recurring operations post on app load** (`POST recurring/process`); for posting without visits, call it from a
   scheduler.
 - **AI output quality depends on the chosen OpenRouter model**; the app validates structure (categorisation) but

@@ -170,12 +170,20 @@ async def commit_csv(
     )
 
 
+FORMULA_PREFIXES = ("=", "+", "-", "@", "\t", "\r")
+
+
+def safe_text(value: str) -> str:
+    """Neutralise spreadsheet formula injection in user-controlled text (descriptions, notes, names).
+    Numeric columns are left untouched so they stay numbers in Excel."""
+    return f"'{value}" if value and value.startswith(FORMULA_PREFIXES) else value
+
+
 def _csv_response(rows: list[list[object]], filename: str) -> Response:
     buffer = io.StringIO()
     writer = csv.writer(buffer, delimiter=";")
     for row in rows:
-        # Neutralise spreadsheet formula injection (=, +, -, @ at cell start).
-        writer.writerow([f"'{c}" if isinstance(c, str) and c[:1] in "=+-@\t\r" else c for c in row])
+        writer.writerow(row)
     # BOM so Excel opens Cyrillic correctly.
     return Response(
         content="﻿" + buffer.getvalue(),
@@ -225,10 +233,10 @@ def export_transactions(
                 f"{sign * t.amount:.2f}",
                 t.wallet.currency,
                 f"{sign * analytics.convert(t.amount, t.wallet.currency, user.base_currency, rates):.2f}",
-                t.wallet.name,
-                t.category.name if t.category else "",
-                t.description,
-                t.note,
+                safe_text(t.wallet.name),
+                safe_text(t.category.name) if t.category else "",
+                safe_text(t.description),
+                safe_text(t.note),
                 t.source,
             ]
         )
@@ -254,11 +262,12 @@ def export_monthly(user: CurrentUser, db: DbSession, month: MonthQuery) -> Respo
         ["Категория расходов", "Сумма", "Доля, %", "Операций"],
     ]
     rows += [
-        [r["name"], f"{r['total']:.2f}", r["share"], r["count"]] for r in analytics.by_category(db, user, rates, first)
+        [safe_text(r["name"]), f"{r['total']:.2f}", r["share"], r["count"]]
+        for r in analytics.by_category(db, user, rates, first)
     ]
     rows += [[], ["Категория доходов", "Сумма", "Доля, %", "Операций"]]
     rows += [
-        [r["name"], f"{r['total']:.2f}", r["share"], r["count"]]
+        [safe_text(r["name"]), f"{r['total']:.2f}", r["share"], r["count"]]
         for r in analytics.by_category(db, user, rates, first, "income")
     ]
     categories = {c.id: c.name for c in db.scalars(select(Category).where(Category.user_id == user.id))}
@@ -266,7 +275,12 @@ def export_monthly(user: CurrentUser, db: DbSession, month: MonthQuery) -> Respo
     if budgets:
         rows += [[], ["Бюджет", "Лимит", "Потрачено", "Использовано, %"]]
         rows += [
-            [categories.get(b["category_id"], "Общий"), f"{b['amount']:.2f}", f"{b['spent']:.2f}", b["percent"]]
+            [
+                safe_text(categories.get(b["category_id"], "Общий")),
+                f"{b['amount']:.2f}",
+                f"{b['spent']:.2f}",
+                b["percent"],
+            ]
             for b in budgets
         ]
     return _csv_response(rows, f"report_{month}.csv")

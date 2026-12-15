@@ -32,12 +32,3 @@ export function AIThinking({ label = "ИИ анализирует ваши да�
     </div>
   );
 }
-
-export function AIDisclaimer() {
-  return (
-    <p className="text-xs text-muted-foreground">
-      Ответ сгенерирован ИИ на основе ваших агрегированных данных. Это информационная аналитика, а не финансовая консультация;
-      результаты не гарантируются.
-    </p>
-  );
-}

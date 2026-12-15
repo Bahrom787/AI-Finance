@@ -26,12 +26,18 @@ WalletType = Literal["cash", "card", "bank", "savings"]
 Frequency = Literal["daily", "weekly", "monthly", "yearly"]
 HexColor = Annotated[str, StringConstraints(pattern=r"^#[0-9a-fA-F]{6}$")]
 IconName = Annotated[str, StringConstraints(pattern=r"^[a-z0-9-]{1,40}$")]
-MONTH_PATTERN = r"^\d{4}-(0[1-9]|1[0-2])$"
+MONTH_PATTERN = r"^20\d{2}-(0[1-9]|1[0-2])$"  # 2000-01 … 2099-12
 MonthStr = Annotated[str, StringConstraints(pattern=MONTH_PATTERN)]
 PositiveMoney = Annotated[Decimal, Field(gt=0, max_digits=16, decimal_places=2)]
 Money = Annotated[Decimal, Field(max_digits=16, decimal_places=2)]
 # Output money: exact Decimal internally, JSON number on the wire (frontend uses Intl formatting).
 Amount = Annotated[Decimal, PlainSerializer(float, return_type=float, when_used="json")]
+
+
+def _sane_day(value: Day | None) -> Day | None:
+    if value is not None and not (2000 <= value.year <= 2100):
+        raise ValueError("Дата вне допустимого диапазона (2000–2100)")
+    return value
 
 
 def _password_strength(value: str) -> str:
@@ -151,12 +157,7 @@ class TransactionIn(BaseModel):
     description: Annotated[str, StringConstraints(max_length=200, strip_whitespace=True)] = ""
     note: Annotated[str, StringConstraints(max_length=1000)] = ""
 
-    @field_validator("date")
-    @classmethod
-    def _sane_date(cls, value: Day) -> Day:
-        if value.year < 2000 or value.year > 2100:
-            raise ValueError("Дата вне допустимого диапазона")
-        return value
+    _sane = field_validator("date")(_sane_day)
 
 
 class TransactionUpdate(BaseModel):
@@ -168,6 +169,8 @@ class TransactionUpdate(BaseModel):
     description: Annotated[str, StringConstraints(max_length=200, strip_whitespace=True)] | None = None
     note: Annotated[str, StringConstraints(max_length=1000)] | None = None
     clear_category: bool = False
+
+    _sane = field_validator("date")(_sane_day)
 
 
 class TransactionOut(ORM):
@@ -244,6 +247,8 @@ class GoalIn(BaseModel):
     icon: IconName = "target"
     color: HexColor = "#10b981"
 
+    _sane = field_validator("deadline")(_sane_day)
+
 
 class GoalUpdate(BaseModel):
     name: NameStr(80) | None = None  # type: ignore[valid-type]
@@ -294,6 +299,8 @@ class RecurringIn(BaseModel):
     auto_post: bool = True
     is_subscription: bool = False
 
+    _sane = field_validator("start_date", "end_date")(_sane_day)
+
     @model_validator(mode="after")
     def _dates(self) -> RecurringIn:
         if self.end_date and self.end_date < self.start_date:
@@ -308,6 +315,8 @@ class RecurringUpdate(BaseModel):
     end_date: Day | None = None
     auto_post: bool | None = None
     active: bool | None = None
+
+    _sane = field_validator("end_date")(_sane_day)
 
 
 class RecurringOut(ORM):
@@ -421,6 +430,7 @@ class Anomaly(BaseModel):
     title: str
     detail: str
     category_id: uuid.UUID | None = None
+    description: str | None = None
     current: Amount | None = None
     baseline: Amount | None = None
 

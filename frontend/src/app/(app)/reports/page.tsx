@@ -5,7 +5,7 @@ import { useState } from "react";
 import { toast } from "sonner";
 
 import { isAINotConfigured, useAIReport } from "@/components/ai/ai-hooks";
-import { AIDisclaimer, AINotConfigured, AIThinking } from "@/components/ai/ai-states";
+import { AINotConfigured, AIThinking } from "@/components/ai/ai-states";
 import { Markdown } from "@/components/ai/markdown";
 import { useMonth } from "@/components/shared/month-context";
 import { PageHeader } from "@/components/shared/states";
@@ -167,10 +167,7 @@ export default function ReportsPage() {
               ) : report.isError && isAINotConfigured(report.error) ? (
                 <AINotConfigured />
               ) : shown ? (
-                <>
-                  <Markdown>{shown.content}</Markdown>
-                  <AIDisclaimer />
-                </>
+                <Markdown>{shown.content}</Markdown>
               ) : (
                 <p className="text-sm text-muted-foreground">Отчёт ИИ за этот месяц ещё не сформирован.</p>
               )}

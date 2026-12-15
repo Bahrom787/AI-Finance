@@ -17,6 +17,7 @@ from app.db.session import engine
 from app.services.ai.openrouter import AIError
 
 log = logging.getLogger("smart_finance")
+settings = get_settings()
 
 UNSAFE_METHODS = {"POST", "PUT", "PATCH", "DELETE"}
 CSRF_HEADER = "x-requested-with"
@@ -32,11 +33,16 @@ class SecurityMiddleware(BaseHTTPMiddleware):
     """
 
     async def dispatch(self, request: Request, call_next: RequestResponseEndpoint) -> Response:
-        uses_cookie = "authorization" not in request.headers
+        # API clients that send a Bearer token (and no session cookie) cannot be CSRF'd: browsers never attach
+        # Bearer tokens automatically. Anything else (incl. cached Basic auth) must carry the CSRF header.
+        auth = request.headers.get("authorization", "")
+        bearer_only = (
+            auth.lower().startswith("bearer ") and len(auth) > 7 and settings.cookie_name not in request.cookies
+        )
         if (
             request.method in UNSAFE_METHODS
             and request.url.path.startswith("/api/")
-            and uses_cookie
+            and not bearer_only
             and request.headers.get(CSRF_HEADER) != CSRF_VALUE
         ):
             return JSONResponse({"detail": "CSRF-проверка не пройдена"}, status_code=403)

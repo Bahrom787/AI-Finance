@@ -110,10 +110,12 @@ def detect(
                 {
                     "type": "large_transaction",
                     "severity": "warning",
-                    "title": f"Крупная операция: {f.description or name(f.category_id)}",
+                    "title": f"Крупная операция в категории «{name(f.category_id)}»",
+                    # Raw merchant text is user/third-party controlled: shown in the UI only, never sent to the AI.
+                    "description": f.description[:80],
                     "detail": (
                         f"{_fmt(f.amount_base)} {currency} {f.date:%d.%m} — примерно в "
-                        f"{f.amount_base / typical:.0f} раз больше обычной операции в категории «{name(f.category_id)}»."
+                        f"{f.amount_base / typical:.0f} раз больше обычной операции в этой категории."
                     ),
                     "category_id": f.category_id,
                     "current": f.amount_base,

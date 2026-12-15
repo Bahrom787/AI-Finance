@@ -1,10 +1,10 @@
 """Recurring operations, subscriptions and the payment calendar."""
 
 import uuid
-from datetime import date
+from datetime import date, timedelta
 
 from fastapi import APIRouter, HTTPException, status
-from sqlalchemy import select
+from sqlalchemy import func, select
 
 from app.api.deps import CurrentUser, DbSession, get_owned
 from app.api.routes.transactions import validate_refs
@@ -56,6 +56,8 @@ def list_recurring(user: CurrentUser, db: DbSession, subscriptions_only: bool = 
 @router.post("/recurring", response_model=RecurringOut, status_code=status.HTTP_201_CREATED)
 def create_recurring(data: RecurringIn, user: CurrentUser, db: DbSession) -> RecurringOut:
     validate_refs(db, user, data.wallet_id, data.category_id, data.kind)
+    if (db.scalar(select(func.count()).select_from(RecurringRule).where(RecurringRule.user_id == user.id)) or 0) >= 200:
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, "Достигнут лимит регулярных операций (200)")
     rule = RecurringRule(user_id=user.id, **data.model_dump())
     db.add(rule)
     db.commit()
@@ -71,6 +73,12 @@ def update_recurring(rule_id: uuid.UUID, data: RecurringUpdate, user: CurrentUse
         validate_refs(db, user, rule.wallet_id, changes["category_id"], rule.kind)
     if "end_date" in changes and changes["end_date"] < rule.start_date:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "Дата окончания раньше даты начала")
+    if changes.get("active") is True and not rule.active:
+        # A paused rule did not happen: skip occurrences before today instead of backfilling the pause.
+        since = rule.last_posted_date + timedelta(days=1) if rule.last_posted_date else rule.start_date
+        missed = list(occurrences_between(rule, since, date.today() - timedelta(days=1)))
+        if missed:
+            rule.last_posted_date = missed[-1]
     for field, value in changes.items():
         setattr(rule, field, value)
     db.commit()
@@ -94,7 +102,13 @@ def process(user: CurrentUser, db: DbSession) -> ProcessResult:
 @router.post("/recurring/{rule_id}/post", status_code=status.HTTP_201_CREATED)
 def post_occurrence(rule_id: uuid.UUID, data: PostOccurrenceIn, user: CurrentUser, db: DbSession) -> dict[str, str]:
     """Mark a (manual) occurrence as paid: creates the transaction for that date."""
-    rule = get_owned(db, RecurringRule, rule_id, user)
+    rule = db.scalar(
+        select(RecurringRule)
+        .where(RecurringRule.id == rule_id, RecurringRule.user_id == user.id)
+        .with_for_update(of=RecurringRule)
+    )
+    if rule is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Объект не найден")
     if data.date not in set(occurrences_between(rule, data.date, data.date)):
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "На эту дату платёж по правилу не запланирован")
     if rule.last_posted_date and data.date <= rule.last_posted_date:

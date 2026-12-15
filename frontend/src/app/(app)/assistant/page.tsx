@@ -4,7 +4,7 @@ import { Calculator, ChartPie, FileText, Lightbulb, Radar, Sparkles, Tags, Trash
 import { useState } from "react";
 
 import { isAINotConfigured, useAICategorize, useAIReport, type AITask } from "@/components/ai/ai-hooks";
-import { AIDisclaimer, AINotConfigured, AIThinking } from "@/components/ai/ai-states";
+import { AINotConfigured, AIThinking } from "@/components/ai/ai-states";
 import type { Metric } from "@/components/ai/explain-button";
 import { Markdown } from "@/components/ai/markdown";
 import { useMonth } from "@/components/shared/month-context";
@@ -182,10 +182,7 @@ export default function AssistantPage() {
               ) : report.isError && !shown ? (
                 isAINotConfigured(report.error) ? <AINotConfigured /> : <p role="alert" className="text-sm text-destructive">{report.error.message}</p>
               ) : shown ? (
-                <>
-                  <Markdown>{shown.content}</Markdown>
-                  <AIDisclaimer />
-                </>
+                <Markdown>{shown.content}</Markdown>
               ) : (
                 <EmptyState icon={Sparkles} title="Выберите задачу слева" description="Ответ появится здесь и сохранится в истории, чтобы к нему можно было вернуться." />
               )}

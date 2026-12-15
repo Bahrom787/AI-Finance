@@ -75,15 +75,15 @@ def upsert_budget(data: BudgetIn, user: CurrentUser, db: DbSession) -> dict:
             Budget.category_id.is_(None) if data.category_id is None else Budget.category_id == data.category_id,
         )
     )
-    if existing:
-        existing.amount = data.amount
-        budget_id = existing.id
-    else:
-        budget = Budget(user_id=user.id, month=month, category_id=data.category_id, amount=data.amount)
-        db.add(budget)
-        db.flush()
-        budget_id = budget.id
     try:
+        if existing:
+            existing.amount = data.amount
+            budget_id = existing.id
+        else:
+            budget = Budget(user_id=user.id, month=month, category_id=data.category_id, amount=data.amount)
+            db.add(budget)
+            db.flush()
+            budget_id = budget.id
         db.commit()
     except IntegrityError:
         db.rollback()

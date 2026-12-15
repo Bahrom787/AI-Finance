@@ -51,6 +51,8 @@ def register(data: RegisterIn, response: Response, db: DbSession) -> User:
 
 @router.post("/login", response_model=UserOut, dependencies=[auth_limit])
 def login(data: LoginIn, response: Response, db: DbSession) -> User:
+    # Per-account throttle: stops password guessing even when the attacker rotates IP addresses.
+    enforce(f"login-account:{data.email.lower()}", settings.rate_limit_login_per_account_per_minute)
     user = db.scalar(select(User).where(User.email == data.email.lower()))
     if not verify_password(data.password, user.password_hash if user else None) or user is None:
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Неверный e-mail или пароль")
@@ -62,6 +64,7 @@ def login(data: LoginIn, response: Response, db: DbSession) -> User:
 def start_demo(request: Request, response: Response, db: DbSession) -> User:
     """Create an isolated sandbox account with clearly labelled demo data."""
     enforce(f"demo:{client_ip(request)}", settings.rate_limit_demo_per_hour, 3600)
+    enforce("demo:global", settings.rate_limit_demo_global_per_hour, 3600)
     user = User(
         email=f"demo-{secrets.token_hex(6)}@demo.smartfinance.local",
         name="Демо-пользователь",
@@ -111,6 +114,8 @@ def change_password(data: PasswordChangeIn, response: Response, user: CurrentUse
 
 @router.delete("/me", status_code=status.HTTP_204_NO_CONTENT)
 def delete_account(response: Response, user: CurrentUser, db: DbSession) -> None:
+    if user.is_demo:
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "Демо-аккаунт нельзя удалить; песочницы очищаются автоматически")
     db.delete(user)
     db.commit()
     response.delete_cookie(settings.cookie_name, path="/")

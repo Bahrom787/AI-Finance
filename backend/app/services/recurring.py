@@ -29,10 +29,28 @@ def occurrence(rule: RecurringRule, n: int) -> date:
     return add_months(rule.start_date, 12 * step, anchor_day=rule.start_date.day)
 
 
+def _first_index(rule: RecurringRule, start: date) -> int:
+    """Index of (approximately) the first occurrence on/after ``start`` — O(1), never negative.
+    Slightly underestimates so the caller's loop lands exactly on the first match."""
+    if start <= rule.start_date:
+        return 0
+    days = (start - rule.start_date).days
+    if rule.frequency == "daily":
+        per = 1
+    elif rule.frequency == "weekly":
+        per = 7
+    else:
+        months = (start.year - rule.start_date.year) * 12 + start.month - rule.start_date.month
+        per_months = rule.interval_count * (12 if rule.frequency == "yearly" else 1)
+        return max(0, months // per_months - 1)
+    return max(0, days // (per * rule.interval_count) - 1)
+
+
 def occurrences_between(rule: RecurringRule, start: date, end: date) -> Iterator[date]:
     """Occurrences within [start, end] (inclusive), respecting ``end_date``."""
-    n = 0
-    while n < 100_000:
+    n = _first_index(rule, start)
+    limit = n + 100_000
+    while n < limit:
         current = occurrence(rule, n)
         if current > end or (rule.end_date and current > rule.end_date):
             return

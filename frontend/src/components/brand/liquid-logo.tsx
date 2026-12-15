@@ -46,7 +46,7 @@ function loadMask(size: number): Promise<HTMLCanvasElement> {
 export function LiquidLogo({ size, mode = "loop", className }: { size: number; mode?: Mode; className?: string }) {
   const level = useEffectsLevel();
   const wrapRef = useRef<HTMLSpanElement>(null);
-  const canvasRef = useRef<HTMLCanvasElement>(null);
+  const hostRef = useRef<HTMLSpanElement>(null);
   const visible = useActiveVisibility(wrapRef);
   const [hovered, setHovered] = useState(false);
   const [ready, setReady] = useState(false);
@@ -57,13 +57,20 @@ export function LiquidLogo({ size, mode = "loop", className }: { size: number; m
   // Create GL resources once; release them on unmount.
   useEffect(() => {
     if (!enabled) return;
-    const canvas = canvasRef.current!;
+    // A fresh canvas per run: after WEBGL_lose_context the old canvas can never get a working context again
+    // (matters for React StrictMode double-invocation and size changes).
+    const canvas = document.createElement("canvas");
+    canvas.setAttribute("aria-hidden", "true");
+    canvas.setAttribute("data-glass-ignore", "");
+    canvas.className = "absolute inset-0 size-full transition-opacity";
+    canvas.style.opacity = "0";
+    hostRef.current?.appendChild(canvas);
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
     const px = Math.round(size * dpr);
     canvas.width = canvas.height = px;
     const gl = canvas.getContext("webgl", { premultipliedAlpha: false, alpha: true, antialias: false });
     if (!gl) {
-      setFailed(true);
+      canvas.remove(); // `ready` stays false, so the static SVG star remains visible
       return;
     }
     let disposed = false;
@@ -79,7 +86,7 @@ export function LiquidLogo({ size, mode = "loop", className }: { size: number; m
       gl.linkProgram(program);
       if (!gl.getProgramParameter(program, gl.LINK_STATUS)) throw new Error("link failed");
     } catch {
-      setFailed(true);
+      canvas.remove(); // shader failed: keep the static SVG star
       return;
     }
     gl.useProgram(program);
@@ -134,6 +141,7 @@ export function LiquidLogo({ size, mode = "loop", className }: { size: number; m
           gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
         };
         drawRef.current(4000); // first frame immediately
+        canvas.style.opacity = "1";
         setReady(true);
       })
       .catch(() => setFailed(true));
@@ -153,6 +161,7 @@ export function LiquidLogo({ size, mode = "loop", className }: { size: number; m
       shaders.forEach((s) => gl.deleteShader(s));
       if (program) gl.deleteProgram(program);
       gl.getExtension("WEBGL_lose_context")?.loseContext();
+      canvas.remove();
     };
   }, [enabled, size]);
 
@@ -181,7 +190,7 @@ export function LiquidLogo({ size, mode = "loop", className }: { size: number; m
       onBlur={() => setHovered(false)}
     >
       <LogoMark className="absolute inset-0 size-full" hideStar={enabled && ready} />
-      {enabled && <canvas ref={canvasRef} aria-hidden data-glass-ignore className="absolute inset-0 size-full" style={{ opacity: ready ? 1 : 0 }} />}
+      <span ref={hostRef} className="absolute inset-0" aria-hidden />
     </span>
   );
 }

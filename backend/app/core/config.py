@@ -28,6 +28,9 @@ class Settings(BaseSettings):
     rate_limit_ai_per_minute: int = 15
     rate_limit_default_per_minute: int = 300
     rate_limit_demo_per_hour: int = 10
+    # Global caps that hold even if client IPs are spoofed or shared.
+    rate_limit_demo_global_per_hour: int = 300
+    rate_limit_login_per_account_per_minute: int = 5
 
     # OpenRouter
     openrouter_api_key: str = ""

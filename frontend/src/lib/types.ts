@@ -184,6 +184,8 @@ export interface Anomaly {
   title: string;
   detail: string;
   category_id: string | null;
+  /** Merchant text for "large transaction" findings — shown in the UI only. */
+  description?: string | null;
 }
 
 export interface CsvMapping {
