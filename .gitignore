@@ -1,0 +1,32 @@
+# dependencies & builds
+node_modules/
+.next/
+out/
+build/
+dist/
+*.tsbuildinfo
+next-env.d.ts
+
+# python
+__pycache__/
+*.pyc
+.venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# secrets — never commit
+.env
+.env.*
+!.env.example
+
+# test artefacts
+frontend/test-results/
+frontend/playwright-report/
+frontend/coverage/
+
+# local tooling state
+.swarm/
+.hive-mind/
+*.log
+.DS_Store
