@@ -9,7 +9,7 @@ from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 
 from app.api.deps import CurrentUser, DbSession, get_owned
-from app.models import Budget, Category, ExchangeRate, Goal
+from app.models import Budget, Category, ExchangeRate, Goal, RateHistory
 from app.schemas import (
     BudgetCopyIn,
     BudgetIn,
@@ -19,9 +19,11 @@ from app.schemas import (
     GoalOut,
     GoalUpdate,
     MonthQuery,
+    RateHistoryOut,
     RateIn,
     RateOut,
 )
+from app.services import currency
 from app.services.analytics import budget_status
 from app.services.currency import load_rates
 from app.services.periods import parse_month
@@ -35,24 +37,40 @@ def list_rates(user: CurrentUser, db: DbSession) -> list[RateOut]:
     stored = {r.currency: r for r in db.scalars(select(ExchangeRate).where(ExchangeRate.user_id == user.id))}
     rates = load_rates(db, user)
     return [
-        RateOut(currency=c, rate_to_uzs=rates[c], updated_at=stored[c].updated_at if c in stored else None)
+        RateOut(
+            currency=c,
+            rate_to_uzs=rates[c],
+            updated_at=stored[c].updated_at if c in stored else None,
+            approximate=rates.is_approximate(c, "UZS", date.today()),
+        )
         for c in ("USD", "EUR", "RUB")
     ]
 
 
 @router.put("/rates", response_model=RateOut)
 def set_rate(data: RateIn, user: CurrentUser, db: DbSession) -> ExchangeRate:
+    """Sets a rate from ``valid_from`` (today by default). Transactions before that date keep the
+    rates they had, so past months do not change."""
+    today = date.today()
+    currency.set_rate(db, user, data.currency, data.rate_to_uzs, data.valid_from or today, today)
+    db.commit()
     rate = db.scalar(
         select(ExchangeRate).where(ExchangeRate.user_id == user.id, ExchangeRate.currency == data.currency)
     )
-    if rate is None:
-        rate = ExchangeRate(user_id=user.id, currency=data.currency, rate_to_uzs=data.rate_to_uzs)
-        db.add(rate)
-    else:
-        rate.rate_to_uzs = data.rate_to_uzs
-    db.commit()
+    assert rate is not None
     db.refresh(rate)
     return rate
+
+
+@router.get("/rates/history", response_model=list[RateHistoryOut])
+def rate_history(user: CurrentUser, db: DbSession) -> list[RateHistory]:
+    return list(
+        db.scalars(
+            select(RateHistory)
+            .where(RateHistory.user_id == user.id)
+            .order_by(RateHistory.currency, RateHistory.valid_from.desc())
+        )
+    )
 
 
 # ------------------------------------------------------------------ budgets

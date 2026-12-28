@@ -282,7 +282,7 @@ export default function TransactionsPage() {
                               {t.description || "Без описания"}
                             </button>
                             <p className="text-xs text-muted-foreground md:hidden">
-                              {cat?.name ?? "Без категории"}, {formatDate(t.date)}
+                              {t.transfer_id ? "Перевод" : (cat?.name ?? "Без категории")}, {formatDate(t.date)}
                             </p>
                             {t.source !== "manual" && <span className="hidden text-xs text-muted-foreground md:inline">{SOURCE_LABEL[t.source]}</span>}
                           </div>
@@ -302,6 +302,8 @@ export default function TransactionsPage() {
                               </Tooltip>
                             )}
                           </span>
+                        ) : t.transfer_id ? (
+                          <Badge variant="default">Перевод</Badge>
                         ) : (
                           <Badge variant="warning">Без категории</Badge>
                         )}
@@ -310,7 +312,12 @@ export default function TransactionsPage() {
                       <td className="hidden py-3 pr-3 whitespace-nowrap text-muted-foreground md:table-cell">{formatDate(t.date, period === "all")}</td>
                       <td className="py-3 pr-4 text-right sm:pr-5">
                         <Amount value={t.amount} currency={t.currency} kind={t.kind} />
-                        {t.currency !== currency && <p className="text-xs text-muted-foreground">≈ {formatMoney(t.amount_base, currency)}</p>}
+                        {t.currency !== currency && (
+                          <p className="text-xs text-muted-foreground">
+                            ≈ {formatMoney(t.amount_base, currency)}
+                            {t.rate_approximate && <span className="block">курс приблизительный</span>}
+                          </p>
+                        )}
                       </td>
                     </tr>
                   );

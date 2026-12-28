@@ -1,6 +1,8 @@
 """Financial analytics. All monetary results are converted to the user's base currency.
 
-Conversion uses the user's *current* manual rates (no historical rates) — documented in README.
+A transaction is converted with the manual rates valid on its date (see services/currency.py),
+so editing a rate does not change past months. Balances use today's rates. Transfers between the
+user's own wallets are neither income nor expense and are left out of every total here.
 """
 
 from __future__ import annotations
@@ -15,7 +17,7 @@ from sqlalchemy import case, func, select
 from sqlalchemy.orm import Session
 
 from app.models import Budget, Category, Transaction, User, Wallet
-from app.services.currency import Rates, convert
+from app.services.currency import Rates, convert, convert_on
 from app.services.periods import add_months, days_in_month, format_month, month_bounds
 
 ZERO = Decimal("0.00")
@@ -33,6 +35,7 @@ class Flow:
     category_id: uuid.UUID | None
     description: str
     recurring: bool = False
+    approximate: bool = False  # converted with a rate that is not known for that day
 
 
 def load_flows(db: Session, user: User, rates: Rates, start: date, end: date) -> list[Flow]:
@@ -48,17 +51,23 @@ def load_flows(db: Session, user: User, rates: Rates, start: date, end: date) ->
             Wallet.currency,
         )
         .join(Wallet, Wallet.id == Transaction.wallet_id)
-        .where(Transaction.user_id == user.id, Transaction.date >= start, Transaction.date <= end)
+        .where(
+            Transaction.user_id == user.id,
+            Transaction.date >= start,
+            Transaction.date <= end,
+            Transaction.transfer_id.is_(None),
+        )
     ).all()
     return [
         Flow(
             r.id,
             r.date,
             r.kind,
-            convert(r.amount, r.currency, user.base_currency, rates),
+            convert_on(r.amount, r.currency, user.base_currency, rates, r.date),
             r.category_id,
             r.description,
             r.recurring_id is not None,
+            rates.is_approximate(r.currency, user.base_currency, r.date),
         )
         for r in rows
     ]
@@ -120,6 +129,7 @@ def summary(db: Session, user: User, rates: Rates, month: date) -> dict:
         "prev_expense": prev_expense,
         "transactions_count": len(flows),
         "uncategorized_count": sum(1 for f in flows if f.category_id is None),
+        "approximate_count": sum(1 for f in flows if f.approximate),
     }
 
 
@@ -162,10 +172,16 @@ def monthly_series(db: Session, user: User, rates: Rates, end_month: date, month
     start = add_months(end_month, -(months - 1))
     _, end = month_bounds(end_month)
     buckets: dict[str, list[Decimal]] = {format_month(add_months(start, i)): [ZERO, ZERO] for i in range(months)}
+    approximate: set[str] = set()
     for f in load_flows(db, user, rates, start, end):
-        bucket = buckets[format_month(f.date)]
-        bucket[0 if f.kind == "income" else 1] += f.amount_base
-    return [{"month": m, "income": i, "expense": e, "net": i - e} for m, (i, e) in buckets.items()]
+        key = format_month(f.date)
+        buckets[key][0 if f.kind == "income" else 1] += f.amount_base
+        if f.approximate:
+            approximate.add(key)
+    return [
+        {"month": m, "income": i, "expense": e, "net": i - e, "approximate": m in approximate}
+        for m, (i, e) in buckets.items()
+    ]
 
 
 def daily(db: Session, user: User, rates: Rates, month: date) -> list[dict]:

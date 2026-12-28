@@ -127,7 +127,9 @@ class AIService:
         if transaction_ids:
             query = query.where(Transaction.id.in_(transaction_ids))
         else:
-            query = query.where(Transaction.category_id.is_(None)).order_by(Transaction.date.desc())
+            query = query.where(Transaction.category_id.is_(None), Transaction.transfer_id.is_(None)).order_by(
+                Transaction.date.desc()
+            )
         txns = list(self.db.scalars(query.limit(CATEGORIZE_BATCH)).unique())
         model = self.client.settings.openrouter_model
         if not txns:

@@ -27,7 +27,7 @@ from app.services.csv_import import (
     read_table,
     row_hashes,
 )
-from app.services.currency import load_rates
+from app.services.currency import convert_on, load_rates
 from app.services.periods import parse_month
 
 router = APIRouter(tags=["import-export"])
@@ -222,6 +222,7 @@ def export_transactions(
             "Описание",
             "Заметка",
             "Источник",
+            "Курс",  # last, so that the columns people already use stay where they were
         ]
     ]
     for t in db.scalars(query).unique():
@@ -229,15 +230,16 @@ def export_transactions(
         rows.append(
             [
                 t.date.isoformat(),
-                "Доход" if t.kind == "income" else "Расход",
+                "Перевод" if t.transfer_id else ("Доход" if t.kind == "income" else "Расход"),
                 f"{sign * t.amount:.2f}",
                 t.wallet.currency,
-                f"{sign * analytics.convert(t.amount, t.wallet.currency, user.base_currency, rates):.2f}",
+                f"{sign * convert_on(t.amount, t.wallet.currency, user.base_currency, rates, t.date):.2f}",
                 safe_text(t.wallet.name),
                 safe_text(t.category.name) if t.category else "",
                 safe_text(t.description),
                 safe_text(t.note),
                 t.source,
+                "приблизительный" if rates.is_approximate(t.wallet.currency, user.base_currency, t.date) else "",
             ]
         )
     return _csv_response(rows, f"transactions_{date_from}_{date_to}.csv")
@@ -251,6 +253,7 @@ def export_monthly(user: CurrentUser, db: DbSession, month: MonthQuery) -> Respo
     rows: list[list[object]] = [
         ["Отчёт Smart Finance", month],
         ["Валюта", user.base_currency],
+        *([["Операций по приблизительному курсу", s["approximate_count"]]] if s["approximate_count"] else []),
         [],
         ["Показатель", "Значение"],
         ["Доходы", f"{s['income']:.2f}"],

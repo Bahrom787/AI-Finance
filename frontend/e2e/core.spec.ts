@@ -47,3 +47,27 @@ test("CSV import is idempotent", async ({ page }) => {
   await page.getByRole("button", { name: "Импортировать" }).click();
   await expect(page.getByText("Дубликатов 4")).toBeVisible();
 });
+
+test("transfer between own wallets changes both balances and is not an expense", async ({ page }) => {
+  const errors = trackConsoleErrors(page);
+  await registerUser(page);
+  await createWallet(page, "Карта");
+  await createWallet(page, "Наличные");
+  await page.getByRole("button", { name: "Перевод" }).click();
+  const dialog = page.getByRole("dialog");
+  await dialog.getByLabel("Откуда", { exact: true }).selectOption({ label: "Карта · UZS" });
+  await dialog.getByLabel("Куда", { exact: true }).selectOption({ label: "Наличные · UZS" });
+  await dialog.getByLabel(/^Сумма/).fill("250 000");
+  await dialog.getByRole("button", { name: "Добавить перевод" }).click();
+  await expect(page.getByText("Перевод добавлен")).toBeVisible();
+  await expect(page.getByText(/750\s000/).first()).toBeVisible();
+  await expect(page.getByText(/1\s250\s000/).first()).toBeVisible();
+
+  await page.goto("/transactions");
+  await expect(page.getByText("Перевод", { exact: true }).first()).toBeVisible();
+  // Neither income nor expense of the month.
+  const month = new Date().toISOString().slice(0, 7);
+  const summary = await (await page.request.get(`/api/analytics/summary?month=${month}`)).json();
+  expect([summary.income, summary.expense]).toEqual([0, 0]);
+  expect(errors).toEqual([]);
+});

@@ -19,6 +19,8 @@ ignore = ["E501", "S101", "B008", "RUF001", "RUF002", "RUF003", "S311", "UP040"]
 
 [tool.ruff.lint.per-file-ignores]
 "tests/*" = ["S105", "S106", "S107", "E501"]
+# Fixed table names and pg_dump / pg_restore on a throwaway test database.
+"tests/test_migration_0003.py" = ["S603", "S607", "S608"]
 
 [tool.mypy]
 python_version = "3.12"

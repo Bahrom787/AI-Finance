@@ -15,7 +15,10 @@ OpenRouter. The interface is in Russian.
 - **Transactions** — income/expense CRUD, search, filters, sorting, pagination, bulk delete/categorise.
 - **Categories** — custom names, icons and colours for income and expense.
 - **Multiple wallets** — card, cash, bank account, savings; each in UZS, USD, EUR or RUB; archive/restore.
-- **Manual exchange rates** — "how many UZS is one unit"; every total is converted to the user's base currency.
+- **Manual exchange rates with dates** — "how many UZS is one unit", valid from a chosen day. Each transaction is
+  converted with the rates valid on its date, so editing a rate never changes past months; balances use today's rates.
+- **Transfers between own wallets** — one action moves money (also between currencies, with the amount that actually
+  arrived); both balances change, and the transfer is neither income nor expense in analytics and budgets.
 - **Monthly budgets** — overall and per category, with a month-end projection (recurring payments counted once,
   everyday spending extrapolated) and "copy from last month".
 - **Financial goals** — target, deadline, contributions/withdrawals, required monthly amount.
@@ -80,7 +83,8 @@ OpenRouter. The interface is in Russian.
 ### Database schema
 
 `users` · `wallets` · `categories` · `transactions` (partial unique index on `(user_id, import_hash)` for
-idempotent imports) · `exchange_rates` · `budgets` (one overall budget per month enforced by a partial
+idempotent imports; `transfer_id` links the two legs of a transfer) · `exchange_rates` (today's rate) ·
+`rate_history` (rates by `valid_from`) · `budgets` (one overall budget per month enforced by a partial
 unique index) · `goals` · `recurring_rules` · `ai_reports`. All user-owned tables cascade on user deletion.
 See `backend/app/models/__init__.py` and `backend/alembic/versions/`.
 
@@ -244,7 +248,8 @@ is private and reachable only through the `BACKEND_URL` service binding used by 
 Connect a Neon Postgres database to the project (it provides `DATABASE_URL` / `DATABASE_URL_UNPOOLED`) and set
 `JWT_SECRET`, `ENVIRONMENT=production`, `COOKIE_SECURE=true`, `AUTO_MIGRATE=true` (and optionally `OPENROUTER_API_KEY`).
 With `AUTO_MIGRATE=true` the first cold start of each deployment runs `alembic upgrade head` under a PostgreSQL
-advisory lock. Note: on serverless instances the in-process rate limiter is per instance.
+advisory lock. Migration 0003 stops on a database that has data until a checked backup is confirmed with
+`MIGRATION_CONFIRMED=0003` ([docs/MIGRATION_0003.md](docs/MIGRATION_0003.md)). Note: on serverless instances the in-process rate limiter is per instance.
 
 ## Visual effects and third-party code
 
@@ -265,8 +270,8 @@ Magic UI; no third-party component source was copied.
 
 ## Known limitations
 
-- **Exchange rates are manual and current-only**: historical analytics are converted with today's rates.
-- **No transfers between wallets** as a dedicated operation (record as expense + income).
+- **Exchange rates are manual**: they are not loaded from the internet. The rate from before migration 0003 is
+  used for all earlier dates, so old totals stay what they were, and is marked as approximate; see `docs/MIGRATION_0003.md`.
 - **Rate limiter is in-process**: with several API instances, move it to Redis.
 - **Logout is stateless**: it clears the cookie; the JWT itself stays valid until expiry unless the password is
   changed (which revokes all sessions).
