@@ -217,12 +217,12 @@ def export_transactions(
             "Сумма",
             "Валюта",
             f"Сумма ({user.base_currency})",
-            "Курс",
             "Кошелёк",
             "Категория",
             "Описание",
             "Заметка",
             "Источник",
+            "Курс",  # last, so that the columns people already use stay where they were
         ]
     ]
     for t in db.scalars(query).unique():
@@ -234,12 +234,12 @@ def export_transactions(
                 f"{sign * t.amount:.2f}",
                 t.wallet.currency,
                 f"{sign * convert_on(t.amount, t.wallet.currency, user.base_currency, rates, t.date):.2f}",
-                "приблизительный" if rates.is_approximate(t.wallet.currency, user.base_currency, t.date) else "",
                 safe_text(t.wallet.name),
                 safe_text(t.category.name) if t.category else "",
                 safe_text(t.description),
                 safe_text(t.note),
                 t.source,
+                "приблизительный" if rates.is_approximate(t.wallet.currency, user.base_currency, t.date) else "",
             ]
         )
     return _csv_response(rows, f"transactions_{date_from}_{date_to}.csv")
