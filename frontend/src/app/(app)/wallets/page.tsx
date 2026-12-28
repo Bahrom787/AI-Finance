@@ -1,9 +1,10 @@
 "use client";
 
-import { Archive, ArchiveRestore, MoreHorizontal, Pencil, Plus, Trash2, WalletCards } from "lucide-react";
+import { Archive, ArchiveRestore, ArrowLeftRight, MoreHorizontal, Pencil, Plus, Trash2, WalletCards } from "lucide-react";
 import { useState } from "react";
 
 import { WalletCard } from "@/components/dashboard/wallet-card";
+import { TransferDialog } from "@/components/forms/transfer-dialog";
 import { WalletDialog } from "@/components/forms/wallet-dialog";
 import { EmptyState, ErrorState, PageHeader } from "@/components/shared/states";
 import { Button } from "@/components/ui/button";
@@ -24,6 +25,7 @@ export default function WalletsPage() {
   const wallets = useWallets(showArchived);
   const [dialog, setDialog] = useState<{ open: boolean; wallet?: Wallet }>({ open: false });
   const [toDelete, setToDelete] = useState<Wallet | null>(null);
+  const [transfer, setTransfer] = useState(false);
 
   const archive = useFinanceMutation((w: Wallet) => api(`wallets/${w.id}`, { method: "PATCH", body: { archived: !w.archived } }), {
     success: "Кошелёк обновлён",
@@ -43,6 +45,9 @@ export default function WalletsPage() {
             <label className="flex items-center gap-2 text-sm text-muted-foreground">
               <Switch checked={showArchived} onCheckedChange={setShowArchived} /> Архивные
             </label>
+            <Button variant="outline" onClick={() => setTransfer(true)}>
+              <ArrowLeftRight /> Перевод
+            </Button>
             <Button onClick={() => setDialog({ open: true })}>
               <Plus /> Новый кошелёк
             </Button>
@@ -111,6 +116,7 @@ export default function WalletsPage() {
         </ul>
       )}
       <WalletDialog open={dialog.open} onOpenChange={(open) => setDialog((d) => ({ ...d, open }))} wallet={dialog.wallet} baseCurrency={currency} />
+      <TransferDialog open={transfer} onOpenChange={setTransfer} />
       <ConfirmDialog
         open={!!toDelete}
         onOpenChange={(o) => !o && setToDelete(null)}

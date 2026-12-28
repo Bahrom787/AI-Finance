@@ -33,6 +33,8 @@ export function TransactionDialog({
   const categories = useCategories();
   const [confirmDelete, setConfirmDelete] = useState(false);
   const editing = Boolean(transaction);
+  // A transfer leg: only the texts can change; moving money changes both wallets, so a transfer is deleted and added again.
+  const transferLeg = Boolean(transaction?.transfer_id);
 
   const form = useForm<TransactionForm>({
     resolver: zodResolver(transactionSchema),
@@ -60,6 +62,8 @@ export function TransactionDialog({
 
   const save = useFinanceMutation(
     (values: TransactionForm) => {
+      if (transferLeg)
+        return api<Transaction>(`transactions/${transaction!.id}`, { method: "PATCH", body: { description: values.description, note: values.note } });
       const body = {
         kind: values.kind,
         amount: parseAmount(values.amount),
@@ -89,7 +93,11 @@ export function TransactionDialog({
         <DialogContent>
           <DialogHeader>
             <DialogTitle>{editing ? "Редактировать операцию" : "Новая операция"}</DialogTitle>
-            <DialogDescription>Сумма указывается в валюте выбранного кошелька.</DialogDescription>
+            <DialogDescription>
+              {transferLeg
+                ? "Это часть перевода между вашими кошельками. Можно изменить описание и заметку; чтобы изменить сумму, дату или кошельки, удалите перевод и добавьте заново."
+                : "Сумма указывается в валюте выбранного кошелька."}
+            </DialogDescription>
           </DialogHeader>
           {noWallets ? (
             <div className="rounded-xl bg-muted p-4 text-sm">
@@ -104,6 +112,7 @@ export function TransactionDialog({
               className="grid gap-4"
               onSubmit={handleSubmit((values) => save.mutate(values, { onSuccess: () => onOpenChange(false) }))}
             >
+              <fieldset disabled={transferLeg} className="contents">
               <Controller
                 control={form.control}
                 name="kind"
@@ -156,6 +165,7 @@ export function TransactionDialog({
                   </NativeSelect>
                 </Field>
               </div>
+              </fieldset>
               <Field label="Описание" htmlFor="tx-description" error={errors.description?.message}>
                 <Input id="tx-description" placeholder="Например, Korzinka" maxLength={200} {...register("description")} />
               </Field>
@@ -186,8 +196,12 @@ export function TransactionDialog({
       <ConfirmDialog
         open={confirmDelete}
         onOpenChange={setConfirmDelete}
-        title="Удалить операцию?"
-        description="Операция исчезнет из истории, балансы и аналитика пересчитаются. Это действие нельзя отменить."
+        title={transferLeg ? "Удалить перевод?" : "Удалить операцию?"}
+        description={
+          transferLeg
+            ? "Удалятся обе части перевода, остатки обоих кошельков пересчитаются. Это действие нельзя отменить."
+            : "Операция исчезнет из истории, балансы и аналитика пересчитаются. Это действие нельзя отменить."
+        }
         confirmLabel="Удалить"
         loading={remove.isPending}
         onConfirm={() =>

@@ -50,6 +50,8 @@ export interface Transaction {
   note: string;
   source: "manual" | "csv" | "recurring" | "demo";
   ai_categorized: boolean;
+  /** Both legs of a transfer between own wallets share it; such legs are not income or expense. */
+  transfer_id?: string | null;
   created_at: string;
 }
 

@@ -21,6 +21,7 @@ import { Skeleton } from "@/components/ui/misc";
 import { useFinanceMutation, useMe, useRates } from "@/hooks/use-api";
 import { api, errorMessage } from "@/lib/api";
 import { formatDate, formatNumber } from "@/lib/format";
+import { todayIso } from "@/lib/month";
 import { parseAmount, passwordRule } from "@/lib/schemas";
 import type { Rate, User } from "@/lib/types";
 import { cn } from "@/lib/utils";
@@ -29,10 +30,12 @@ const RATE_LABEL: Record<Rate["currency"], string> = { USD: "Доллар США
 
 function RateRow({ rate }: { rate: Rate }) {
   const [value, setValue] = useState(String(rate.rate_to_uzs));
+  const [from, setFrom] = useState(todayIso());
   const [error, setError] = useState<string | null>(null);
-  const save = useFinanceMutation((v: number) => api("rates", { method: "PUT", body: { currency: rate.currency, rate_to_uzs: v } }), {
-    success: `Курс ${rate.currency} сохранён`,
-  });
+  const save = useFinanceMutation(
+    (v: number) => api("rates", { method: "PUT", body: { currency: rate.currency, rate_to_uzs: v, valid_from: from } }),
+    { success: `Курс ${rate.currency} сохранён` },
+  );
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
     const v = parseAmount(value.replace(/(\.\d{6})\d+$/, "$1"));
@@ -42,7 +45,7 @@ function RateRow({ rate }: { rate: Rate }) {
   };
   const id = `rate-${rate.currency}`;
   return (
-    <form onSubmit={submit} noValidate className="grid gap-1.5 sm:grid-cols-[1fr_200px_auto] sm:items-end sm:gap-3">
+    <form onSubmit={submit} noValidate className="grid gap-1.5 sm:grid-cols-[1fr_180px_160px_auto] sm:items-end sm:gap-3">
       <div>
         <p className="text-sm font-medium">
           1 {rate.currency} <span className="font-normal text-muted-foreground">— {RATE_LABEL[rate.currency]}</span>
@@ -56,10 +59,19 @@ function RateRow({ rate }: { rate: Rate }) {
         <Input id={id} inputMode="decimal" value={value} onChange={(e) => setValue(e.target.value)} className="pr-12" aria-invalid={!!error} />
         <span className="pointer-events-none absolute top-1/2 right-3 -translate-y-1/2 text-xs text-muted-foreground">UZS</span>
       </div>
+      <div>
+        <label htmlFor={`${id}-from`} className="sr-only">
+          Действует с
+        </label>
+        <Input id={`${id}-from`} type="date" value={from} onChange={(e) => setFrom(e.target.value)} aria-describedby={`${id}-from-hint`} />
+      </div>
       <Button type="submit" variant="outline" loading={save.isPending}>
         Сохранить
       </Button>
-      {error && <p className="text-xs text-destructive sm:col-span-3">{error}</p>}
+      <p id={`${id}-from-hint`} className="text-xs text-muted-foreground sm:col-span-4">
+        Действует с выбранного дня. Операции до этой даты сохраняют прежний курс.
+      </p>
+      {error && <p className="text-xs text-destructive sm:col-span-4">{error}</p>}
     </form>
   );
 }
@@ -168,7 +180,7 @@ export default function SettingsPage() {
           <CardHeader>
             <div>
               <CardTitle>Курсы валют</CardTitle>
-              <CardDescription>Указываются вручную: сколько сумов стоит 1 единица валюты. Пересчёт аналитики — по текущим курсам.</CardDescription>
+              <CardDescription>Указываются вручную: сколько сумов стоит 1 единица валюты. Каждая операция пересчитывается по курсу на свою дату, остатки кошельков — по сегодняшнему.</CardDescription>
             </div>
           </CardHeader>
           <CardContent className="grid gap-5">
