@@ -45,6 +45,8 @@ export interface Transaction {
   amount: number;
   currency: Currency;
   amount_base: number;
+  /** amount_base uses a rate that is not known for this date. */
+  rate_approximate?: boolean;
   date: string;
   description: string;
   note: string;
@@ -66,6 +68,8 @@ export interface Rate {
   currency: Exclude<Currency, "UZS">;
   rate_to_uzs: number;
   updated_at: string | null;
+  /** Carried over from the old format or a starting value: not entered by the user for this date. */
+  approximate?: boolean;
 }
 
 export interface Budget {
@@ -138,6 +142,8 @@ export interface Summary {
   prev_expense: number;
   transactions_count: number;
   uncategorized_count: number;
+  /** Transactions converted with a rate that is not known for their date. */
+  approximate_count?: number;
 }
 
 export interface CategoryTotal {

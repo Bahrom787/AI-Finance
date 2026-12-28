@@ -248,7 +248,8 @@ is private and reachable only through the `BACKEND_URL` service binding used by 
 Connect a Neon Postgres database to the project (it provides `DATABASE_URL` / `DATABASE_URL_UNPOOLED`) and set
 `JWT_SECRET`, `ENVIRONMENT=production`, `COOKIE_SECURE=true`, `AUTO_MIGRATE=true` (and optionally `OPENROUTER_API_KEY`).
 With `AUTO_MIGRATE=true` the first cold start of each deployment runs `alembic upgrade head` under a PostgreSQL
-advisory lock. Note: on serverless instances the in-process rate limiter is per instance.
+advisory lock. Migration 0003 stops on a database that has data until a checked backup is confirmed with
+`MIGRATION_CONFIRMED=0003` ([docs/MIGRATION_0003.md](docs/MIGRATION_0003.md)). Note: on serverless instances the in-process rate limiter is per instance.
 
 ## Visual effects and third-party code
 
@@ -269,9 +270,8 @@ Magic UI; no third-party component source was copied.
 
 ## Known limitations
 
-- **Exchange rates are manual**: they are not loaded from the internet. Rates set before migration 0003 count as valid
-  since always, so totals from that time are what they were; see `docs/MIGRATION_0003.md`.
-- **No transfers between wallets** as a dedicated operation (record as expense + income).
+- **Exchange rates are manual**: they are not loaded from the internet. The rate from before migration 0003 is
+  used for all earlier dates, so old totals stay what they were, and is marked as approximate; see `docs/MIGRATION_0003.md`.
 - **Rate limiter is in-process**: with several API instances, move it to Redis.
 - **Logout is stateless**: it clears the cookie; the JWT itself stays valid until expiry unless the password is
   changed (which revokes all sessions).

@@ -70,6 +70,7 @@ function RateRow({ rate }: { rate: Rate }) {
       </Button>
       <p id={`${id}-from-hint`} className="text-xs text-muted-foreground sm:col-span-4">
         Действует с выбранного дня. Операции до этой даты сохраняют прежний курс.
+        {rate.approximate && " Сейчас используется начальный или перенесённый курс, он приблизительный: проверьте его и сохраните."}
       </p>
       {error && <p className="text-xs text-destructive sm:col-span-4">{error}</p>}
     </form>

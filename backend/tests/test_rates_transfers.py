@@ -8,9 +8,10 @@ income, which inflated both.
 from datetime import date, timedelta
 
 from fastapi.testclient import TestClient
-from sqlalchemy import delete
+from sqlalchemy import delete, select
 
-from app.models import RateHistory
+from app.models import RateHistory, User
+from app.services.currency import load_rates
 from tests.test_api import TODAY, add_tx, category, make_wallet
 
 PAST = TODAY.replace(day=1) - timedelta(days=40)  # a day in an earlier month
@@ -165,3 +166,84 @@ def test_recurring_posts_use_the_rate_of_their_day(client: TestClient) -> None:
     ).json()
     assert first["total"] == 1 and first["items"][0]["amount_base"] == 128_000
     assert date.fromisoformat(first["items"][0]["date"]) == start
+
+
+# ------------------------------------------------------------------ approximate rates
+def test_only_a_rate_entered_for_the_date_counts_as_known(client: TestClient) -> None:
+    """A starting value or a rate carried over from the old format is never shown as the real rate of a day."""
+    usd = make_wallet(client, "USD", name="Dollars")
+    old = add_tx(client, usd, 100, "income", category(client, "Фриланс", "income"), day=PAST)
+    assert old["rate_approximate"] is True  # nobody entered a rate for that day
+    assert summary(client, PAST_MONTH)["approximate_count"] == 1
+    assert {r["currency"]: r["approximate"] for r in client.get("/api/rates").json()}["USD"] is True
+
+    client.put("/api/rates", json={"currency": "USD", "rate_to_uzs": 12900})
+    new = add_tx(client, usd, 100, "income", category(client, "Фриланс", "income"))
+    assert new["rate_approximate"] is False
+    assert client.get(f"/api/transactions/{old['id']}").json()["rate_approximate"] is True  # still unknown
+    assert {r["currency"]: r["approximate"] for r in client.get("/api/rates").json()}["USD"] is False
+    months = client.get("/api/analytics/monthly", params={"end": TODAY.strftime("%Y-%m"), "months": 3}).json()
+    assert {m["month"]: m["approximate"] for m in months}[PAST_MONTH] is True
+
+    # Entering the rate of that day makes it known.
+    client.put("/api/rates", json={"currency": "USD", "rate_to_uzs": 12100, "valid_from": PAST.isoformat()})
+    fixed = client.get(f"/api/transactions/{old['id']}").json()
+    assert fixed["rate_approximate"] is False and fixed["amount_base"] == 1_210_000
+    assert client.get(f"/api/transactions/{new['id']}").json()["amount_base"] == 1_290_000  # its own day's rate
+
+
+def test_no_conversion_is_never_approximate(client: TestClient) -> None:
+    uzs = make_wallet(client)
+    assert add_tx(client, uzs, 1000, day=PAST)["rate_approximate"] is False
+    client.patch("/api/auth/me", json={"base_currency": "USD"})
+    assert add_tx(client, uzs, 1000, day=PAST)["rate_approximate"] is True  # now it needs the dollar rate
+
+
+def test_csv_export_marks_approximate_rates(client: TestClient) -> None:
+    usd = make_wallet(client, "USD", name="Dollars")
+    add_tx(client, usd, 5, day=PAST, description="old")
+    client.put("/api/rates", json={"currency": "USD", "rate_to_uzs": 12900})
+    add_tx(client, usd, 5, description="new")
+    text = client.get(
+        "/api/reports/transactions.csv", params={"date_from": PAST.isoformat(), "date_to": TODAY.isoformat()}
+    ).text
+    old, new = (next(line for line in text.splitlines() if name in line) for name in (";old;", ";new;"))
+    assert "приблизительный" in old and "приблизительный" not in new
+
+
+def test_a_rate_entered_in_advance_starts_on_its_day(client: TestClient, db) -> None:  # type: ignore[no-untyped-def]
+    client.put("/api/rates", json={"currency": "USD", "rate_to_uzs": 12900})
+    tomorrow = TODAY + timedelta(days=1)
+    client.put("/api/rates", json={"currency": "USD", "rate_to_uzs": 13500, "valid_from": tomorrow.isoformat()})
+    user = db.scalar(select(User))
+    assert load_rates(db, user, TODAY)["USD"] == 12900
+    assert load_rates(db, user, tomorrow)["USD"] == 13500  # balances too, with nothing to press that day
+
+
+# ------------------------------------------------------------------ deleting what is linked
+def test_deleting_a_wallet_keeps_the_money_that_was_moved_out_of_it(client: TestClient) -> None:
+    card, cash = make_wallet(client, initial=1_000_000, name="Card"), make_wallet(client, name="Cash")
+    client.post(
+        "/api/transfers",
+        json={"from_wallet_id": card["id"], "to_wallet_id": cash["id"], "amount": 300_000, "date": TODAY.isoformat()},
+    )
+    assert client.delete(f"/api/wallets/{card['id']}").status_code == 409  # not by accident
+    assert client.delete(f"/api/wallets/{card['id']}", params={"force": True}).status_code == 204
+    assert [w["balance"] for w in client.get("/api/wallets").json()] == [300_000]
+    s = summary(client, TODAY.strftime("%Y-%m"))
+    assert s["income"] == 0 and s["expense"] == 0  # what is left of the transfer is still not income
+    rest = client.get("/api/transactions").json()["items"]
+    assert len(rest) == 1 and client.delete(f"/api/transactions/{rest[0]['id']}").status_code == 204
+
+
+def test_bulk_delete_takes_both_legs_of_a_transfer(client: TestClient) -> None:
+    a, b = make_wallet(client, initial=1000, name="A"), make_wallet(client, name="B")
+    keep = add_tx(client, a, 10)
+    t = client.post(
+        "/api/transfers",
+        json={"from_wallet_id": a["id"], "to_wallet_id": b["id"], "amount": 100, "date": TODAY.isoformat()},
+    ).json()
+    r = client.post("/api/transactions/bulk-delete", json={"ids": [t["incoming"]["id"]]})
+    assert r.json() == {"deleted": 2}
+    assert [x["id"] for x in client.get("/api/transactions").json()["items"]] == [keep["id"]]
+    assert {w["name"]: w["balance"] for w in client.get("/api/wallets").json()} == {"A": 990, "B": 0}

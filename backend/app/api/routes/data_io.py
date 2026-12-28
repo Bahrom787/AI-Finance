@@ -217,6 +217,7 @@ def export_transactions(
             "Сумма",
             "Валюта",
             f"Сумма ({user.base_currency})",
+            "Курс",
             "Кошелёк",
             "Категория",
             "Описание",
@@ -233,6 +234,7 @@ def export_transactions(
                 f"{sign * t.amount:.2f}",
                 t.wallet.currency,
                 f"{sign * convert_on(t.amount, t.wallet.currency, user.base_currency, rates, t.date):.2f}",
+                "приблизительный" if rates.is_approximate(t.wallet.currency, user.base_currency, t.date) else "",
                 safe_text(t.wallet.name),
                 safe_text(t.category.name) if t.category else "",
                 safe_text(t.description),
@@ -251,6 +253,7 @@ def export_monthly(user: CurrentUser, db: DbSession, month: MonthQuery) -> Respo
     rows: list[list[object]] = [
         ["Отчёт Smart Finance", month],
         ["Валюта", user.base_currency],
+        *([["Операций по приблизительному курсу", s["approximate_count"]]] if s["approximate_count"] else []),
         [],
         ["Показатель", "Значение"],
         ["Доходы", f"{s['income']:.2f}"],

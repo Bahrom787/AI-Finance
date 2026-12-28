@@ -33,6 +33,8 @@ services:
       OPENROUTER_API_KEY: ${OPENROUTER_API_KEY:-}
       OPENROUTER_MODEL: ${OPENROUTER_MODEL:-openrouter/auto}
       APP_PUBLIC_URL: ${APP_PUBLIC_URL:-http://localhost:3000}
+      # Set to 0003 once, after a checked backup: see docs/MIGRATION_0003.md
+      MIGRATION_CONFIRMED: ${MIGRATION_CONFIRMED:-}
     # Not published: only the web container talks to the API.
     expose:
       - "8000"

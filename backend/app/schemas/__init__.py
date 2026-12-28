@@ -182,6 +182,8 @@ class TransactionOut(ORM):
     amount: Amount
     currency: Currency
     amount_base: Amount
+    # amount_base uses a rate that is not known for this date (carried over or a starting value)
+    rate_approximate: bool = False
     date: Day
     description: str
     note: str
@@ -236,12 +238,14 @@ class RateHistoryOut(ORM):
     currency: str
     rate_to_uzs: Amount
     valid_from: Day
+    source: Literal["manual", "migrated", "default"]
 
 
 class RateOut(ORM):
     currency: str
     rate_to_uzs: Amount
     updated_at: datetime | None = None
+    approximate: bool = False
 
 
 # ---------------------------------------------------------------- budgets
@@ -411,6 +415,7 @@ class Summary(BaseModel):
     prev_expense: Amount
     transactions_count: int
     uncategorized_count: int
+    approximate_count: int = 0  # transactions converted with a rate not known for their date
 
 
 class CategoryTotal(BaseModel):
@@ -428,6 +433,7 @@ class MonthTotals(BaseModel):
     income: Amount
     expense: Amount
     net: Amount
+    approximate: bool = False
 
 
 class DailyPoint(BaseModel):

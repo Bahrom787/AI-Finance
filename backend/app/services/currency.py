@@ -29,29 +29,63 @@ DEFAULT_RATES_TO_UZS: dict[str, Decimal] = {
 
 
 class Rates(dict[str, Decimal]):
-    """Today's rates (as a dict, for balances and forecasts) plus the dated history."""
+    """Today's rates (as a dict, for balances and forecasts) plus the dated history.
 
-    def __init__(self, current: dict[str, Decimal], history: dict[str, list[tuple[date, Decimal]]] | None = None):
+    ``approximate`` holds the start dates of entries that nobody entered for that date: the single
+    rate carried over from the old format and the starting values of a new account.
+    """
+
+    def __init__(
+        self,
+        current: dict[str, Decimal],
+        history: dict[str, list[tuple[date, Decimal]]] | None = None,
+        approximate: dict[str, set[date]] | None = None,
+    ):
         super().__init__(current)
         self.history = {c: sorted(entries) for c, entries in (history or {}).items()}
+        self.approximate = approximate or {}
+
+    def _entry(self, currency: str, day: date) -> tuple[date, Decimal] | None:
+        entries = self.history.get(currency)
+        if not entries:
+            return None
+        # Before the first entry: the earliest known.
+        return entries[max(bisect_right([d for d, _ in entries], day) - 1, 0)]
 
     def on(self, day: date) -> dict[str, Decimal]:
         """The rates valid on ``day``. A currency without history keeps today's rate."""
         result = dict(self)
-        for currency, entries in self.history.items():
-            index = bisect_right([d for d, _ in entries], day) - 1
-            result[currency] = entries[max(index, 0)][1]  # before the first entry: the earliest known
+        for currency in self.history:
+            entry = self._entry(currency, day)
+            assert entry is not None  # history never holds an empty list
+            result[currency] = entry[1]
         return result
 
+    def is_approximate(self, from_currency: str, to_currency: str, day: date) -> bool:
+        """True when a conversion on ``day`` rests on a rate that is not known for that day."""
+        if from_currency == to_currency:
+            return False
+        for currency in {from_currency, to_currency} - {"UZS"}:
+            entry = self._entry(currency, day)
+            if entry is None or entry[0] > day or entry[0] in self.approximate.get(currency, set()):
+                return True
+        return False
 
-def load_rates(db: Session, user: User) -> Rates:
+
+def load_rates(db: Session, user: User, today: date | None = None) -> Rates:
     current: dict[str, Decimal] = {"UZS": Decimal("1"), **DEFAULT_RATES_TO_UZS}
     for row in db.scalars(select(ExchangeRate).where(ExchangeRate.user_id == user.id)):
         current[row.currency] = Decimal(row.rate_to_uzs)
     history: dict[str, list[tuple[date, Decimal]]] = {}
+    approximate: dict[str, set[date]] = {}
     for entry in db.scalars(select(RateHistory).where(RateHistory.user_id == user.id)):
         history.setdefault(entry.currency, []).append((entry.valid_from, Decimal(entry.rate_to_uzs)))
-    return Rates(current, history)
+        if entry.source != "manual":
+            approximate.setdefault(entry.currency, set()).add(entry.valid_from)
+    rates = Rates(current, history, approximate)
+    # A rate entered in advance starts on its day: the history decides, not the row saved back then.
+    rates.update(rates.on(today or date.today()))
+    return rates
 
 
 def convert(amount: Decimal, from_currency: str, to_currency: str, rates: dict[str, Decimal]) -> Decimal:
@@ -72,7 +106,9 @@ def ensure_default_rates(db: Session, user: User) -> None:
     for currency, rate in DEFAULT_RATES_TO_UZS.items():
         if currency not in existing:
             db.add(ExchangeRate(user_id=user.id, currency=currency, rate_to_uzs=rate))
-            db.add(RateHistory(user_id=user.id, currency=currency, rate_to_uzs=rate, valid_from=EPOCH))
+            db.add(
+                RateHistory(user_id=user.id, currency=currency, rate_to_uzs=rate, valid_from=EPOCH, source="default")
+            )
 
 
 def set_rate(db: Session, user: User, currency: str, rate: Decimal, valid_from: date, today: date) -> None:
@@ -85,10 +121,13 @@ def set_rate(db: Session, user: User, currency: str, rate: Decimal, valid_from: 
         # An account from before dated rates, or a currency never set: what it used until now stays valid until now.
         before = Decimal(current.rate_to_uzs) if current else DEFAULT_RATES_TO_UZS[currency]
         if valid_from > EPOCH:
-            db.add(RateHistory(user_id=user.id, currency=currency, rate_to_uzs=before, valid_from=EPOCH))
+            db.add(
+                RateHistory(user_id=user.id, currency=currency, rate_to_uzs=before, valid_from=EPOCH, source="migrated")
+            )
     same_day = next((h for h in history if h.valid_from == valid_from), None)
     if same_day:
         same_day.rate_to_uzs = rate
+        same_day.source = "manual"
     else:
         db.add(RateHistory(user_id=user.id, currency=currency, rate_to_uzs=rate, valid_from=valid_from))
     db.flush()

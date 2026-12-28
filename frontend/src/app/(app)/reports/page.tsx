@@ -137,6 +137,11 @@ export default function ReportsPage() {
                 ))}
               </dl>
             )}
+            {!!s?.approximate_count && (
+              <p className="text-sm text-muted-foreground">
+                Операций, пересчитанных по приблизительному курсу: {s.approximate_count}. Настоящий курс на их даты неизвестен; его можно указать в настройках.
+              </p>
+            )}
             {categories.data && categories.data.length > 0 && (
               <table className="w-full text-sm">
                 <caption className="mb-2 text-left text-sm font-medium">Расходы по категориям</caption>

@@ -35,6 +35,7 @@ class Flow:
     category_id: uuid.UUID | None
     description: str
     recurring: bool = False
+    approximate: bool = False  # converted with a rate that is not known for that day
 
 
 def load_flows(db: Session, user: User, rates: Rates, start: date, end: date) -> list[Flow]:
@@ -66,6 +67,7 @@ def load_flows(db: Session, user: User, rates: Rates, start: date, end: date) ->
             r.category_id,
             r.description,
             r.recurring_id is not None,
+            rates.is_approximate(r.currency, user.base_currency, r.date),
         )
         for r in rows
     ]
@@ -127,6 +129,7 @@ def summary(db: Session, user: User, rates: Rates, month: date) -> dict:
         "prev_expense": prev_expense,
         "transactions_count": len(flows),
         "uncategorized_count": sum(1 for f in flows if f.category_id is None),
+        "approximate_count": sum(1 for f in flows if f.approximate),
     }
 
 
@@ -169,10 +172,16 @@ def monthly_series(db: Session, user: User, rates: Rates, end_month: date, month
     start = add_months(end_month, -(months - 1))
     _, end = month_bounds(end_month)
     buckets: dict[str, list[Decimal]] = {format_month(add_months(start, i)): [ZERO, ZERO] for i in range(months)}
+    approximate: set[str] = set()
     for f in load_flows(db, user, rates, start, end):
-        bucket = buckets[format_month(f.date)]
-        bucket[0 if f.kind == "income" else 1] += f.amount_base
-    return [{"month": m, "income": i, "expense": e, "net": i - e} for m, (i, e) in buckets.items()]
+        key = format_month(f.date)
+        buckets[key][0 if f.kind == "income" else 1] += f.amount_base
+        if f.approximate:
+            approximate.add(key)
+    return [
+        {"month": m, "income": i, "expense": e, "net": i - e, "approximate": m in approximate}
+        for m, (i, e) in buckets.items()
+    ]
 
 
 def daily(db: Session, user: User, rates: Rates, month: date) -> list[dict]:

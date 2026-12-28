@@ -25,6 +25,7 @@ def to_out(txn: Transaction, user: User, rates: Rates) -> TransactionOut:
         amount=txn.amount,
         currency=txn.wallet.currency,  # type: ignore[arg-type]
         amount_base=convert_on(txn.amount, txn.wallet.currency, user.base_currency, rates, txn.date),
+        rate_approximate=rates.is_approximate(txn.wallet.currency, user.base_currency, txn.date),
         date=txn.date,
         description=txn.description,
         note=txn.note,

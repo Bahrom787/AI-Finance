@@ -156,6 +156,7 @@ class RateHistory(Base):
     __table_args__ = (
         CheckConstraint("currency IN ('USD','EUR','RUB')", name="ck_rate_history_currency"),
         CheckConstraint("rate_to_uzs > 0", name="ck_rate_history_positive"),
+        CheckConstraint("source IN ('manual','migrated','default')", name="ck_rate_history_source"),
         UniqueConstraint("user_id", "currency", "valid_from", name="uq_rate_history_user_currency_day"),
     )
 
@@ -164,6 +165,9 @@ class RateHistory(Base):
     currency: Mapped[str] = mapped_column(String(3), nullable=False)
     rate_to_uzs: Mapped[Decimal] = mapped_column(Numeric(18, 6), nullable=False)
     valid_from: Mapped[Day] = mapped_column(Date, nullable=False)
+    # manual: entered by the user for this date. migrated: the only rate the old format kept, not known
+    # to be right for the past. default: the starting value of a new account. The last two are approximate.
+    source: Mapped[str] = mapped_column(String(10), default="manual", server_default="manual", nullable=False)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now, nullable=False)
 
 

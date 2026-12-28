@@ -312,7 +312,12 @@ export default function TransactionsPage() {
                       <td className="hidden py-3 pr-3 whitespace-nowrap text-muted-foreground md:table-cell">{formatDate(t.date, period === "all")}</td>
                       <td className="py-3 pr-4 text-right sm:pr-5">
                         <Amount value={t.amount} currency={t.currency} kind={t.kind} />
-                        {t.currency !== currency && <p className="text-xs text-muted-foreground">≈ {formatMoney(t.amount_base, currency)}</p>}
+                        {t.currency !== currency && (
+                          <p className="text-xs text-muted-foreground">
+                            ≈ {formatMoney(t.amount_base, currency)}
+                            {t.rate_approximate && <span className="block">курс приблизительный</span>}
+                          </p>
+                        )}
                       </td>
                     </tr>
                   );

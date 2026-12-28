@@ -37,7 +37,12 @@ def list_rates(user: CurrentUser, db: DbSession) -> list[RateOut]:
     stored = {r.currency: r for r in db.scalars(select(ExchangeRate).where(ExchangeRate.user_id == user.id))}
     rates = load_rates(db, user)
     return [
-        RateOut(currency=c, rate_to_uzs=rates[c], updated_at=stored[c].updated_at if c in stored else None)
+        RateOut(
+            currency=c,
+            rate_to_uzs=rates[c],
+            updated_at=stored[c].updated_at if c in stored else None,
+            approximate=rates.is_approximate(c, "UZS", date.today()),
+        )
         for c in ("USD", "EUR", "RUB")
     ]
 
