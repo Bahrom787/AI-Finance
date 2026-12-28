@@ -8,6 +8,7 @@ docs/MIGRATION_0003.md.
 from __future__ import annotations
 
 import os
+import shlex
 import shutil
 import subprocess
 import uuid
@@ -32,6 +33,9 @@ ROOT = Path(__file__).resolve().parents[1]
 URL = make_url(os.environ["DATABASE_URL"])
 NAME = "smart_finance_migration_test"
 OWNER = uuid.UUID(int=1)
+# A command to put before pg_dump and pg_restore. Tools newer than the server write settings that it
+# does not know, so CI runs the ones from the server's own image.
+PG_TOOLS = shlex.split(os.environ.get("PG_TOOLS", ""))
 TABLES = ("users", "wallets", "exchange_rates", "transactions")
 
 
@@ -170,9 +174,7 @@ def test_rollback_and_second_upgrade(old_db: Engine, monkeypatch: pytest.MonkeyP
     assert _version(old_db) == "0003" and _rows(old_db) == before
 
 
-@pytest.mark.skipif(
-    not (shutil.which("pg_dump") and shutil.which("pg_restore")), reason="needs PostgreSQL client tools"
-)
+@pytest.mark.skipif(not PG_TOOLS and not shutil.which("pg_restore"), reason="needs PostgreSQL client tools")
 def test_backup_is_restored_into_an_empty_database(
     old_db: Engine, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
@@ -180,7 +182,8 @@ def test_backup_is_restored_into_an_empty_database(
     plain = URL.set(drivername="postgresql")
     source = plain.set(database=NAME).render_as_string(hide_password=False)
     target = plain.set(database=restored).render_as_string(hide_password=False)
-    subprocess.run(["pg_dump", source, "-Fc", "-f", str(dump)], check=True)
+    with dump.open("wb") as out:
+        subprocess.run([*PG_TOOLS, "pg_dump", source, "-Fc"], check=True, stdout=out)
     monkeypatch.setenv("MIGRATION_CONFIRMED", "0003")
     _migrate(old_db, "0003")
     with old_db.begin() as conn:
@@ -189,7 +192,10 @@ def test_backup_is_restored_into_an_empty_database(
     _admin(f"CREATE DATABASE {restored}")
     engine = create_engine(URL.set(database=restored), poolclass=NullPool)
     try:
-        subprocess.run(["pg_restore", "--no-owner", "--exit-on-error", "-d", target, str(dump)], check=True)
+        with dump.open("rb") as saved:
+            subprocess.run(
+                [*PG_TOOLS, "pg_restore", "--no-owner", "--exit-on-error", "-d", target], check=True, stdin=saved
+            )
         assert _version(engine) == "0002" and _rows(engine) == before
         _migrate(engine, "0003")  # and the restored copy can be migrated again
         assert _rows(engine) == before
