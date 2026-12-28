@@ -187,6 +187,7 @@ class TransactionOut(ORM):
     note: str
     source: str
     ai_categorized: bool
+    transfer_id: uuid.UUID | None = None
     created_at: datetime
 
 
@@ -202,9 +203,39 @@ class BulkDeleteIn(BaseModel):
 
 
 # ---------------------------------------------------------------- rates
+class TransferIn(BaseModel):
+    """Money moved between two of the user's own wallets. ``to_amount`` is what arrives (needed when
+    the currencies differ and the bank's rate is known); without it the rates valid on ``date`` are used."""
+
+    from_wallet_id: uuid.UUID
+    to_wallet_id: uuid.UUID
+    amount: PositiveMoney
+    to_amount: PositiveMoney | None = None
+    date: Day
+    description: Annotated[str, StringConstraints(max_length=200, strip_whitespace=True)] = ""
+
+    _sane = field_validator("date")(_sane_day)
+
+
+class TransferOut(BaseModel):
+    transfer_id: uuid.UUID
+    outgoing: TransactionOut
+    incoming: TransactionOut
+
+
 class RateIn(BaseModel):
     currency: Literal["USD", "EUR", "RUB"]
     rate_to_uzs: Annotated[Decimal, Field(gt=0, max_digits=18, decimal_places=6)]
+    # From which day the rate applies; today when omitted. Earlier transactions keep their rates.
+    valid_from: Day | None = None
+
+    _sane = field_validator("valid_from")(_sane_day)
+
+
+class RateHistoryOut(ORM):
+    currency: str
+    rate_to_uzs: Amount
+    valid_from: Day
 
 
 class RateOut(ORM):

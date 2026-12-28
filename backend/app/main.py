@@ -11,7 +11,18 @@ from sqlalchemy import text
 from starlette.middleware.base import BaseHTTPMiddleware, RequestResponseEndpoint
 from starlette.responses import Response
 
-from app.api.routes import ai, analytics, auth, categories, data_io, planning, recurring, transactions, wallets
+from app.api.routes import (
+    ai,
+    analytics,
+    auth,
+    categories,
+    data_io,
+    planning,
+    recurring,
+    transactions,
+    transfers,
+    wallets,
+)
 from app.core.config import get_settings
 from app.db.migrate import run_migrations_if_enabled
 from app.db.session import engine
@@ -81,7 +92,7 @@ def create_app() -> FastAPI:
         message = errors[0]["message"] if errors else "Некорректные данные"
         return JSONResponse({"detail": message, "errors": errors}, status_code=422)
 
-    for module in (auth, wallets, categories, transactions, planning, recurring, analytics, data_io, ai):
+    for module in (auth, wallets, categories, transactions, transfers, planning, recurring, analytics, data_io, ai):
         app.include_router(module.router, prefix="/api")
 
     @app.get("/api/health", tags=["system"])

@@ -1,6 +1,8 @@
 """Financial analytics. All monetary results are converted to the user's base currency.
 
-Conversion uses the user's *current* manual rates (no historical rates) — documented in README.
+A transaction is converted with the manual rates valid on its date (see services/currency.py),
+so editing a rate does not change past months. Balances use today's rates. Transfers between the
+user's own wallets are neither income nor expense and are left out of every total here.
 """
 
 from __future__ import annotations
@@ -15,7 +17,7 @@ from sqlalchemy import case, func, select
 from sqlalchemy.orm import Session
 
 from app.models import Budget, Category, Transaction, User, Wallet
-from app.services.currency import Rates, convert
+from app.services.currency import Rates, convert, convert_on
 from app.services.periods import add_months, days_in_month, format_month, month_bounds
 
 ZERO = Decimal("0.00")
@@ -48,14 +50,19 @@ def load_flows(db: Session, user: User, rates: Rates, start: date, end: date) ->
             Wallet.currency,
         )
         .join(Wallet, Wallet.id == Transaction.wallet_id)
-        .where(Transaction.user_id == user.id, Transaction.date >= start, Transaction.date <= end)
+        .where(
+            Transaction.user_id == user.id,
+            Transaction.date >= start,
+            Transaction.date <= end,
+            Transaction.transfer_id.is_(None),
+        )
     ).all()
     return [
         Flow(
             r.id,
             r.date,
             r.kind,
-            convert(r.amount, r.currency, user.base_currency, rates),
+            convert_on(r.amount, r.currency, user.base_currency, rates, r.date),
             r.category_id,
             r.description,
             r.recurring_id is not None,

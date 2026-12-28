@@ -10,7 +10,7 @@ from sqlalchemy.orm import Session
 from app.api.deps import CurrentUser, DbSession, get_owned
 from app.models import Category, Transaction, User, Wallet
 from app.schemas import BulkDeleteIn, TransactionIn, TransactionOut, TransactionPage, TransactionUpdate
-from app.services.currency import Rates, convert, load_rates
+from app.services.currency import Rates, convert_on, load_rates
 
 router = APIRouter(prefix="/transactions", tags=["transactions"])
 
@@ -24,12 +24,13 @@ def to_out(txn: Transaction, user: User, rates: Rates) -> TransactionOut:
         kind=txn.kind,
         amount=txn.amount,
         currency=txn.wallet.currency,  # type: ignore[arg-type]
-        amount_base=convert(txn.amount, txn.wallet.currency, user.base_currency, rates),
+        amount_base=convert_on(txn.amount, txn.wallet.currency, user.base_currency, rates, txn.date),
         date=txn.date,
         description=txn.description,
         note=txn.note,
         source=txn.source,
         ai_categorized=txn.ai_categorized,
+        transfer_id=txn.transfer_id,
         created_at=txn.created_at,
     )
 
@@ -63,7 +64,8 @@ def _filtered(
     if category_id:
         query = query.where(Transaction.category_id == category_id)
     if uncategorized:
-        query = query.where(Transaction.category_id.is_(None))
+        # Transfers between own wallets have no category by design.
+        query = query.where(Transaction.category_id.is_(None), Transaction.transfer_id.is_(None))
     if kind:
         query = query.where(Transaction.kind == kind)
     if q:
@@ -134,6 +136,9 @@ def update_transaction(
 ) -> TransactionOut:
     txn = get_owned(db, Transaction, transaction_id, user)
     changes = data.model_dump(exclude_none=True, exclude={"clear_category"})
+    if txn.transfer_id is not None and set(changes) - {"description", "note"}:
+        # Changing one leg alone would make money appear or vanish between the wallets.
+        raise HTTPException(status.HTTP_409_CONFLICT, "Это часть перевода: удалите перевод и создайте его заново")
     if data.clear_category:
         changes["category_id"] = None
     wallet_id = changes.get("wallet_id", txn.wallet_id)
@@ -151,13 +156,27 @@ def update_transaction(
 
 @router.delete("/{transaction_id}", status_code=status.HTTP_204_NO_CONTENT)
 def delete_transaction(transaction_id: uuid.UUID, user: CurrentUser, db: DbSession) -> None:
-    db.delete(get_owned(db, Transaction, transaction_id, user))
+    txn = get_owned(db, Transaction, transaction_id, user)
+    if txn.transfer_id is not None:  # a transfer goes as a whole: both legs
+        db.execute(
+            delete(Transaction).where(Transaction.user_id == user.id, Transaction.transfer_id == txn.transfer_id)
+        )
+    else:
+        db.delete(txn)
     db.commit()
 
 
 @router.post("/bulk-delete")
 def bulk_delete(data: BulkDeleteIn, user: CurrentUser, db: DbSession) -> dict[str, int]:
-    result = db.execute(delete(Transaction).where(Transaction.user_id == user.id, Transaction.id.in_(data.ids)))
+    transfers = select(Transaction.transfer_id).where(
+        Transaction.user_id == user.id, Transaction.id.in_(data.ids), Transaction.transfer_id.is_not(None)
+    )
+    result = db.execute(
+        delete(Transaction).where(
+            Transaction.user_id == user.id,
+            or_(Transaction.id.in_(data.ids), Transaction.transfer_id.in_(transfers)),
+        )
+    )
     db.commit()
     return {"deleted": result.rowcount or 0}  # type: ignore[attr-defined]
 
@@ -172,7 +191,12 @@ def bulk_category(data: BulkCategoryIn, user: CurrentUser, db: DbSession) -> dic
     category = get_owned(db, Category, data.category_id, user)
     result = db.execute(
         update(Transaction)
-        .where(Transaction.user_id == user.id, Transaction.id.in_(data.ids), Transaction.kind == category.kind)
+        .where(
+            Transaction.user_id == user.id,
+            Transaction.id.in_(data.ids),
+            Transaction.kind == category.kind,
+            Transaction.transfer_id.is_(None),
+        )
         .values(category_id=category.id, ai_categorized=False)
     )
     db.commit()

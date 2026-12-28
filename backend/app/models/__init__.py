@@ -137,9 +137,34 @@ class Transaction(TimestampMixin, Base):
     source: Mapped[str] = mapped_column(String(10), default="manual", nullable=False)
     import_hash: Mapped[str | None] = mapped_column(String(64), nullable=True)
     ai_categorized: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+    # Both legs of a transfer between the user's own wallets share this id. Transfer legs move
+    # money between wallets: they change balances but are neither income nor expense in analytics.
+    transfer_id: Mapped[uuid.UUID | None] = mapped_column(Uuid, nullable=True, index=True)
 
     wallet: Mapped[Wallet] = relationship(lazy="joined")
     category: Mapped[Category | None] = relationship(lazy="joined")
+
+
+class RateHistory(Base):
+    """A manual rate valid from ``valid_from`` until the next entry for the same currency.
+
+    A transaction is converted with the rates valid on its date, so editing a rate today never
+    changes the totals of past months. ``exchange_rates`` keeps the rate valid today.
+    """
+
+    __tablename__ = "rate_history"
+    __table_args__ = (
+        CheckConstraint("currency IN ('USD','EUR','RUB')", name="ck_rate_history_currency"),
+        CheckConstraint("rate_to_uzs > 0", name="ck_rate_history_positive"),
+        UniqueConstraint("user_id", "currency", "valid_from", name="uq_rate_history_user_currency_day"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=_uuid)
+    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    currency: Mapped[str] = mapped_column(String(3), nullable=False)
+    rate_to_uzs: Mapped[Decimal] = mapped_column(Numeric(18, 6), nullable=False)
+    valid_from: Mapped[Day] = mapped_column(Date, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now, nullable=False)
 
 
 class ExchangeRate(Base):

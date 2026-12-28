@@ -27,7 +27,7 @@ from app.services.csv_import import (
     read_table,
     row_hashes,
 )
-from app.services.currency import load_rates
+from app.services.currency import convert_on, load_rates
 from app.services.periods import parse_month
 
 router = APIRouter(tags=["import-export"])
@@ -229,10 +229,10 @@ def export_transactions(
         rows.append(
             [
                 t.date.isoformat(),
-                "Доход" if t.kind == "income" else "Расход",
+                "Перевод" if t.transfer_id else ("Доход" if t.kind == "income" else "Расход"),
                 f"{sign * t.amount:.2f}",
                 t.wallet.currency,
-                f"{sign * analytics.convert(t.amount, t.wallet.currency, user.base_currency, rates):.2f}",
+                f"{sign * convert_on(t.amount, t.wallet.currency, user.base_currency, rates, t.date):.2f}",
                 safe_text(t.wallet.name),
                 safe_text(t.category.name) if t.category else "",
                 safe_text(t.description),
