@@ -241,6 +241,11 @@ docker compose exec api python -m app.seed   # optional demo account
 
 `vercel.json` deploys both apps as one Vercel project: `frontend` (Next.js) is public, `backend` (FastAPI, `app/main.py`)
 is private and reachable only through the `BACKEND_URL` service binding used by the `/api` proxy.
+Each service names its `framework`: both folders also hold a `Dockerfile`, and without the name Vercel stops with
+"Multiple frameworks detected". Vercel installs the API from `backend/pyproject.toml`, not from `requirements.txt`.
+Preview deployments never run migrations, even with `AUTO_MIGRATE=true`: they may share the production database.
+The CI job `vercel` runs the same build before a deploy.
+
 Connect a Neon Postgres database to the project (it provides `DATABASE_URL` / `DATABASE_URL_UNPOOLED`) and set
 `JWT_SECRET`, `ENVIRONMENT=production`, `COOKIE_SECURE=true`, `AUTO_MIGRATE=true` (and optionally `OPENROUTER_API_KEY`).
 With `AUTO_MIGRATE=true` the first cold start of each deployment runs `alembic upgrade head` under a PostgreSQL

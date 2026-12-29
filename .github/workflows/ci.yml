@@ -122,3 +122,41 @@ jobs:
       - uses: actions/checkout@v4
       - run: docker build -t smart-finance-api ./backend
       - run: docker build -t smart-finance-web ./frontend
+
+  # The same build that Vercel runs, without an account: catches vercel.json and packaging errors before a deploy.
+  vercel:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      VERCEL_TELEMETRY_DISABLED: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - run: pip install uv
+      - name: vercel build
+        run: |
+          mkdir .vercel
+          echo '{"projectId":"prj_ci","orgId":"team_ci","settings":{"framework":"services","nodeVersion":"24.x"}}' > .vercel/project.json
+          npx --yes vercel@69.10.0 build
+      - name: The built API starts with only the packages in its bundle
+        env:
+          DATABASE_URL: postgresql://nobody@localhost/none
+        run: |
+          test -d .vercel/output/services/frontend
+          python - <<'PY'
+          # The bundle's file list points back into the repository: copy it out the way Vercel uploads it.
+          import json, pathlib, shutil
+          function = pathlib.Path(".vercel/output/services/backend/functions/fastapi.func")
+          files = json.loads((function / ".vc-config.json").read_text())["filePathMap"]
+          for name, source in files.items():
+              target = pathlib.Path("/tmp/api", name)
+              target.parent.mkdir(parents=True, exist_ok=True)
+              shutil.copyfile(source, target)
+          PY
+          cd /tmp/api
+          PYTHONPATH="$PWD:$PWD/_vendor" python -S -c "from app.main import app; assert app.openapi()['paths']"

@@ -2,15 +2,18 @@
 
 from __future__ import annotations
 
+import tomllib
 import uuid
 from datetime import date, timedelta
 from decimal import Decimal
+from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
 
 from app.core.rate_limit import SlidingWindowLimiter
 from app.core.security import create_session_token, decode_session_token, hash_password, verify_password
+from app.db import migrate
 from app.schemas import CsvMapping
 from app.services.ai.openrouter import AIError, parse_json_object
 from app.services.analytics import Flow, projected_spend, savings_rate
@@ -275,3 +278,30 @@ def test_database_url_gets_psycopg_driver() -> None:
     for raw in ("postgres://u:p@h/db?sslmode=require", "postgresql://u:p@h/db?sslmode=require"):
         assert Settings(database_url=raw).database_url == "postgresql+psycopg://u:p@h/db?sslmode=require"
     assert Settings(database_url="postgresql+psycopg://u:p@h/db").database_url == "postgresql+psycopg://u:p@h/db"
+
+
+@pytest.mark.parametrize(
+    ("env", "runs"),
+    [
+        ({}, True),  # Docker, local start
+        ({"VERCEL": "1", "VERCEL_ENV": "production"}, True),
+        ({"VERCEL": "1", "VERCEL_ENV": "preview"}, False),
+        ({"AWS_LAMBDA_FUNCTION_NAME": "fn"}, False),  # Vercel with system variables switched off
+    ],
+)
+def test_auto_migrate_never_runs_in_a_vercel_preview(monkeypatch, env, runs):
+    for name in ("VERCEL", "VERCEL_ENV", "AWS_LAMBDA_FUNCTION_NAME"):
+        monkeypatch.delenv(name, raising=False)
+    for name, value in env.items():
+        monkeypatch.setenv(name, value)
+    calls: list[bool] = []
+    monkeypatch.setattr(migrate, "get_settings", lambda: SimpleNamespace(auto_migrate=True))
+    monkeypatch.setattr(migrate, "run_migrations", lambda: calls.append(True))
+    migrate.run_migrations_if_enabled()
+    assert bool(calls) is runs
+
+
+def test_vercel_and_docker_install_the_same_dependencies():
+    root = Path(__file__).resolve().parents[1]
+    listed = [line.strip() for line in (root / "requirements.txt").read_text().splitlines() if line.strip()]
+    assert tomllib.loads((root / "pyproject.toml").read_text())["project"]["dependencies"] == listed

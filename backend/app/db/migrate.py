@@ -8,6 +8,7 @@ up-to-date database costs a single query.
 from __future__ import annotations
 
 import logging
+import os
 from pathlib import Path
 
 from alembic.config import Config
@@ -41,7 +42,20 @@ def run_migrations() -> None:
     engine.dispose()
 
 
+def _is_vercel_preview() -> bool:
+    """True on Vercel anywhere but production, and when Vercel does not say which environment it is.
+
+    Preview deployments of any branch may share the production database, so an unmerged migration must not reach it.
+    """
+    on_vercel = any(os.environ.get(name) for name in ("VERCEL", "VERCEL_ENV", "AWS_LAMBDA_FUNCTION_NAME"))
+    return on_vercel and os.environ.get("VERCEL_ENV") != "production"
+
+
 def run_migrations_if_enabled() -> None:
-    if get_settings().auto_migrate:
-        log.info("AUTO_MIGRATE: applying database migrations")
-        run_migrations()
+    if not get_settings().auto_migrate:
+        return
+    if _is_vercel_preview():
+        log.warning("AUTO_MIGRATE: skipped, migrations run only in the Vercel production environment")
+        return
+    log.info("AUTO_MIGRATE: applying database migrations")
+    run_migrations()
