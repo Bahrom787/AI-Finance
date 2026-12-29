@@ -1,0 +1,39 @@
+name: Vercel backend deps (temporary)
+on:
+  push:
+    branches: [check/vercel-backend-deps]
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    strategy:
+      fail-fast: false
+      matrix:
+        variant: [as-is, no-project-table, listed]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 24 }
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.13" }
+      - run: pip install -q uv
+      - run: |
+          python - <<'P'
+          import json, re
+          v = "${{ matrix.variant }}"
+          p = "backend/pyproject.toml"; s = open(p).read()
+          table = re.search(r'\[project\]\n.*?\n(?=\[)', s, re.S).group(0)
+          if v == "no-project-table": s = s.replace(table, "")
+          if v == "listed":
+              deps = [l.strip() for l in open("backend/requirements.txt") if l.strip()]
+              s = s.replace(table, table.rstrip("\n") + "\ndependencies = " + json.dumps(deps) + "\n\n")
+          open(p, "w").write(s); print(s[:400])
+          c = json.load(open("vercel.json")); c["services"].pop("frontend"); c["rewrites"][0]["destination"]["service"] = "backend"
+          json.dump(c, open("vercel.json", "w"))
+          P
+          mkdir .vercel
+          echo '{"projectId":"prj_ci","orgId":"team_ci","settings":{"framework":"services","nodeVersion":"24.x"}}' > .vercel/project.json
+          npx --yes vercel@69.10.0 build
+      - run: python -I check_fn.py
