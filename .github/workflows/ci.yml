@@ -143,8 +143,10 @@ jobs:
           mkdir .vercel
           echo '{"projectId":"prj_ci","orgId":"team_ci","settings":{"framework":"services","nodeVersion":"24.x"}}' > .vercel/project.json
           npx --yes vercel@69.10.0 build
-      - name: Both services are in the output
+      - name: The built API starts with only the packages in its bundle
+        env:
+          DATABASE_URL: postgresql://nobody@localhost/none
         run: |
-          find .vercel/output -maxdepth 5 | head -60
           test -d .vercel/output/services/frontend
-          test -d .vercel/output/services/backend
+          cd .vercel/output/services/backend/functions/fastapi.func
+          PYTHONPATH="$PWD:$PWD/_vendor" python -S -c "from app.main import app; assert app.openapi()['paths']"

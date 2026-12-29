@@ -2,9 +2,11 @@
 
 from __future__ import annotations
 
+import tomllib
 import uuid
 from datetime import date, timedelta
 from decimal import Decimal
+from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
@@ -297,3 +299,9 @@ def test_auto_migrate_never_runs_in_a_vercel_preview(monkeypatch, env, runs):
     monkeypatch.setattr(migrate, "run_migrations", lambda: calls.append(True))
     migrate.run_migrations_if_enabled()
     assert bool(calls) is runs
+
+
+def test_vercel_and_docker_install_the_same_dependencies():
+    root = Path(__file__).resolve().parents[1]
+    listed = [line.strip() for line in (root / "requirements.txt").read_text().splitlines() if line.strip()]
+    assert tomllib.loads((root / "pyproject.toml").read_text())["project"]["dependencies"] == listed
