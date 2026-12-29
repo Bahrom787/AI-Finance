@@ -80,6 +80,8 @@ binding `BACKEND_URL`. База — Neon (`DATABASE_URL`, `DATABASE_URL_UNPOOLED
 `postgresql+psycopg://`, prepared statements отключены из-за пулера). Миграции — `AUTO_MIGRATE=true`
 (`app/db/migrate.py`, advisory lock). Переменные проекта: `JWT_SECRET`, `ENVIRONMENT=production`,
 `COOKIE_SECURE=true`, `AUTO_MIGRATE=true`, опционально `OPENROUTER_API_KEY`.
+`framework` у сервисов обязателен: рядом лежит `Dockerfile`, и без него сборка падает с «Multiple frameworks detected».
+Preview-деплои миграции не запускают (база может быть рабочей). Проверка сборки — задача CI `vercel`.
 
 ## 4. Архитектурные правила
 

@@ -122,3 +122,29 @@ jobs:
       - uses: actions/checkout@v4
       - run: docker build -t smart-finance-api ./backend
       - run: docker build -t smart-finance-web ./frontend
+
+  # The same build that Vercel runs, without an account: catches vercel.json and packaging errors before a deploy.
+  vercel:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      VERCEL_TELEMETRY_DISABLED: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - run: pip install uv
+      - name: vercel build
+        run: |
+          mkdir .vercel
+          echo '{"projectId":"prj_ci","orgId":"team_ci","settings":{"framework":"services","nodeVersion":"24.x"}}' > .vercel/project.json
+          npx --yes vercel@69.10.0 build
+      - name: Both services are in the output
+        run: |
+          find .vercel/output -maxdepth 5 | head -60
+          test -d .vercel/output/services/frontend
+          test -d .vercel/output/services/backend
